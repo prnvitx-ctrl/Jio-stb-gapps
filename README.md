@@ -106,15 +106,16 @@ Run the compatibility check **before changing anything**:
 
 ```bash
 adb -s "$STB_IP:5555" shell '
-echo "Model:   $(getprop ro.product.model)"
-echo "Device:  $(getprop ro.product.device)"
-echo "Android: $(getprop ro.build.version.release)"
-echo "Build:   $(getprop ro.build.fingerprint)"
-echo "ABI:     $(getprop ro.product.cpu.abi)"
-echo "Kernel:  $(uname -r)"
-echo "VBoot:   $(getprop ro.boot.verifiedbootstate)"
-cat /proc/device-tree/compatible 2>/dev/null | tr "\000" "\n"
+echo "Model:    $(getprop ro.product.model)"
+echo "Device:   $(getprop ro.product.device)"
+echo "Android:  $(getprop ro.build.version.release)"
+echo "Build:    $(getprop ro.build.fingerprint)"
+echo "ABI:      $(getprop ro.product.cpu.abi)"
+echo "Hardware: $(getprop ro.hardware)"
+echo "Kernel:   $(uname -r)"
+echo "VBoot:    $(getprop ro.boot.verifiedbootstate)"
 '
+
 ```
 
 **Stop here unless your output matches:**
