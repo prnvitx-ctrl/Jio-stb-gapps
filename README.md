@@ -434,4 +434,4 @@ cd ~/jio-stb-root-tools
 - **[topjohnwu/Magisk](https://github.com/topjohnwu/Magisk)** — Magisk systemless root framework.
 - **OpenJioSTB / Systemless GApps community** — Android TV 11 GApps Magisk module packaging.
 - Maintained for educational and personal-device preservation purposes only. Not affiliated with Reliance Jio.
-- 
+
