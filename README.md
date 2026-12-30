@@ -295,7 +295,7 @@ Download directly from **Releases**, verify, install via Magisk, and clean up th
 ```bash
 cd ~
 curl -fL -o Gapps-Bundle-Android-11.zip \
-  "[https://github.com/prnvitx-ctrl/Jio-stb-gapps/releases/latest/download/Gapps-Bundle-Android-11.zip](https://github.com/prnvitx-ctrl/Jio-stb-gapps/releases/latest/download/Gapps-Bundle-Android-11.zip)"
+  "https://github.com/prnvitx-ctrl/Jio-stb-gapps/releases/latest/download/Gapps-Bundle-Android-11.zip"
 
 # Verify it is a valid Magisk module
 unzip -l Gapps-Bundle-Android-11.zip | grep -q "module.prop" && echo "OK: Valid Magisk module"
