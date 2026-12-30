@@ -122,7 +122,7 @@ echo "VBoot:    $(getprop ro.boot.verifiedbootstate)"
 - `Model`: `JHSD200` or `JHSC200`
 - `Android`: `11`
 - `ABI`: `armeabi-v7a`
-- `compatible` includes `amlogic,g12a`
+- `Hardware`: `amlogic`
 
 Clone the root toolkit and check status:
 
