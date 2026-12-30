@@ -128,7 +128,7 @@ Clone the root toolkit and check status:
 
 ```bash
 cd ~
-git clone [https://github.com/Massacre80/jio-stb-root-tools.git](https://github.com/Massacre80/jio-stb-root-tools.git)
+git clone https://github.com/Massacre80/jio-stb-root-tools.git
 cd jio-stb-root-tools
 chmod +x jio_stb_root.sh full_backup.sh restore_backup.sh
 ./jio_stb_root.sh --ip "$STB_IP" status
