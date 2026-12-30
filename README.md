@@ -437,7 +437,10 @@ cd ~/jio-stb-root-tools
 | `error: more than one device/emulator` | Always pass `-s "$STB_IP:5555"` or run `adb disconnect` before connecting. |
 | `curl` returns 404 on GApps download | Open the **[Releases](https://github.com/prnvitx-ctrl/Jio-stb-gapps/releases)** page manually and download the latest `Gapps-Bundle-Android-11.zip` asset. |
 | `mktemp: failed to create directory '/tmp/magisk_work.XXXXXX'` | Run Step 4.1 to set `TMPDIR="$PREFIX/tmp"` and patch `jio_stb_root.sh`. |
-| Unlock aborts with `[x] aborted by user` | Confirmation requires exact upp
+| Unlock aborts with `[x] aborted by user` | Confirmation requires exact uppercase `YES`, not `yes`. |
+| `Not generated yet` when reading GSF ID | Open **Play Store** on the TV, wait 1–2 minutes while connected to the internet, then re-run Option 7 / Step 6.3B. |
+| Play Store says "Something went wrong" / "Not Play Protect certified" | Re-check your current 19-digit GSF ID, ensure it is registered on the **same Gmail account** at `google.com/android/uncertified`, wait 15–60 minutes, then clear only `vending` + `gms` (never `gsf`) and reboot. |
+| Remote sends 2–3 swipes per click | Replace batteries and apply `key_repeat_timeout 1000` / `key_repeat_delay 300`. |
 
 ---
 
