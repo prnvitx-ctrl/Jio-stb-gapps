@@ -4,7 +4,7 @@
 ![SoC](https://img.shields.io/badge/SoC-Amlogic%20S905X2%20%28g12a%29-orange)
 ![Android](https://img.shields.io/badge/Android-11%20%28Jio%20UHDHybridSTB%29-green)
 ![Root](https://img.shields.io/badge/Root-Magisk%20%28Systemless%29-00AF9C)
-![GApps](https://img.shields.io/badge/GApps-Android%20TV%2011%20Magisk%20Module-4285F4)
+[![Releases](https://img.shields.io/badge/Releases-Download%20GApps-brightgreen)](https://github.com/prnvitx-ctrl/Jio-stb-gapps/releases)
 
 A verified, **Fastboot-free & TWRP-free** guide to unlocking the bootloader, achieving systemless Magisk root, and installing Android TV GApps on the **Jio UHD Hybrid Set-Top Box (`JHSD200`, codename `franklin`)** using the `tr069native` temporary root toolchain over network ADB (tested from an Android phone via Termux).
 
@@ -21,10 +21,10 @@ A verified, **Fastboot-free & TWRP-free** guide to unlocking the bootloader, ach
 
 ## 📦 Downloads (Releases)
 
-All pre-tested flashable modules and custom files for this repository are hosted in the **[Releases](https://github.com/<YOUR_USERNAME>/<YOUR_REPO>/releases)** section:
+All pre-tested flashable modules and custom files for this repository are hosted in the **[Releases](https://github.com/prnvitx-ctrl/Jio-stb-gapps/releases)** section:
 
-- **`Gapps-Bundle-Android-11.zip`** (~87.1 MB) — Systemless Magisk module containing Android TV 11 GApps (`armeabi-v7a`) and permissions/sysconfig whitelists.
-- **Additional Custom Files / Modules** — Check the latest release notes in **[Releases](https://github.com/<YOUR_USERNAME>/<YOUR_REPO>/releases)** for any extra custom APKs, helper files, or updated bundles uploaded alongside the GApps module.
+- **`Gapps-Bundle-Android-11.zip`** (~87.1 MB) — Systemless Magisk module containing Android TV 11 GApps (`armeabi-v7a`), permissions/sysconfig whitelists, and a custom boot animation.
+- **Additional Custom Files / Modules** — Check the latest release notes in **[Releases](https://github.com/prnvitx-ctrl/Jio-stb-gapps/releases)** for any extra custom APKs, helper files, or updated bundles uploaded alongside the GApps module.
 
 ---
 
@@ -62,7 +62,7 @@ All pre-tested flashable modules and custom files for this repository are hosted
   ```
 - **Same Wi-Fi/LAN** between your phone/PC and the STB.
 - **[Massacre80/jio-stb-root-tools](https://github.com/Massacre80/jio-stb-root-tools)** (`jio_stb_root.sh` toolkit).
-- **`Gapps-Bundle-Android-11.zip`** (and any extra files you need) from this repo's **[Releases](https://github.com/<YOUR_USERNAME>/<YOUR_REPO>/releases)** page.
+- **`Gapps-Bundle-Android-11.zip`** (and any extra files you need) from this repo's **[Releases](https://github.com/prnvitx-ctrl/Jio-stb-gapps/releases)** page.
 - Optional: **USB mouse** for easier Magisk app navigation on TV.
 
 ---
@@ -246,7 +246,7 @@ adb shell pm disable-user --user 0 com.jio.usbupdate
 > Do **not** disable `com.jio.tr069client` on `JHSD200` if you rely on it for ADB/temp-root recovery.
 
 ### 6.2 Install Systemless GApps Magisk Module
-Download **`Gapps-Bundle-Android-11.zip`** (and any extra custom files you want) from this repository's **[Releases](https://github.com/<YOUR_USERNAME>/<YOUR_REPO>/releases)** page.
+Download **`Gapps-Bundle-Android-11.zip`** (and any extra custom files you want) from this repository's **[Releases](https://github.com/prnvitx-ctrl/Jio-stb-gapps/releases)** page.
 
 > [!WARNING]
 > Standard `MindTheGapps/11.0.0-arm-ATV` recovery zips are **not** Magisk modules and will fail in Magisk. Always use the Magisk-module bundle from **Releases** (must contain `module.prop`).
