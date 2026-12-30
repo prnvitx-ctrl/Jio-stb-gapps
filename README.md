@@ -432,7 +432,7 @@ cd ~/jio-stb-root-tools
 
 - **[Massacre80/jio-stb-root-tools](https://github.com/Massacre80/jio-stb-root-tools)** — `tr069native` temporary root, `env` unlock, and Magisk automation.
 - **[topjohnwu/Magisk](https://github.com/topjohnwu/Magisk)** — Magisk systemless root framework.
-- **[xevanta](https://github.com/xevanta)** 
+- **[xevanta](https://github.com/xevanta)** — Gapps bundle files 
 - **OpenJioSTB / Systemless GApps community** — Android TV 11 GApps Magisk module packaging.
 - Maintained for educational and personal-device preservation purposes only. Not affiliated with Reliance Jio.
 
