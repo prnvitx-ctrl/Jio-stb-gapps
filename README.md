@@ -38,10 +38,6 @@ bash scripts/jio_helper.sh
 
 *(Prefer running every command manually? Follow Steps 1–6 below. You can also run `python3 scripts/get_gsf_id.py <STB_IP>` standalone anytime.)*
 
-```
-
-*(Bootloader unlock and Magisk installation in Steps 2–4 still use `Massacre80/jio-stb-root-tools` as documented below. You can also run `python3 scripts/get_gsf_id.py <STB_IP>` standalone anytime.)*
-
 ---
 
 ## 🖥️ Supported Hardware & Reference Build
