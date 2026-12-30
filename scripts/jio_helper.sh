@@ -87,7 +87,7 @@ opt_compat_check() {
   echo ""
 
   DT_OK=1
-  if [ -n "$COMPAT" ] && ! echo "$COMPAT" | grep -q "amlogic,g12a"; then
+    if [ -n "$COMPAT" ] && ! echo "$COMPAT" | grep -qiE "amlogic,[[:space:]]*g12a"; then
     DT_OK=0
   fi
 
