@@ -23,6 +23,18 @@ A universal, **Fastboot-free & TWRP-free** guide to unlocking the bootloader, in
 
 All pre-tested flashable modules and custom files are hosted in the **[Releases](https://github.com/prnvitx-ctrl/Jio-stb-gapps/releases)** section:
 
+## ⚡ Interactive Helper Script (Recommended for Beginners)
+
+Avoid long copy-paste errors in Termux or PC terminals by using the interactive menu script in `scripts/` (covers compatibility check, full SHA-256 verified backup, GApps flashing, OTA blocking, GSF ID extraction, and safe post-registration Play Store refresh):
+
+```bash
+git clone [https://github.com/prnvitx-ctrl/Jio-stb-gapps.git](https://github.com/prnvitx-ctrl/Jio-stb-gapps.git)
+cd Jio-stb-gapps
+bash scripts/jio_helper.sh
+```
+
+*(Bootloader unlock and Magisk installation in Steps 2–4 still use `Massacre80/jio-stb-root-tools` as documented below. You can also run `python3 scripts/get_gsf_id.py <STB_IP>` standalone anytime.)*
+
 - **`Gapps-Bundle-Android-11.zip`** (~87.1 MiB) — Systemless Magisk module containing Android TV 11 GApps (`armeabi-v7a`), privileged permissions/sysconfig whitelists, and a custom boot animation.
 - **Additional Custom Files / Modules** — Check the latest release notes in **[Releases](https://github.com/prnvitx-ctrl/Jio-stb-gapps/releases)** for any extra APKs, helper tools, or updated bundles.
 
