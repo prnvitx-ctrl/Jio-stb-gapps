@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Interactive Helper for Jio STB (JHSD200 / JHSC200) — Android 11 / Amlogic g12a
+# All-in-One Interactive Helper for Jio STB (JHSD200 / JHSC200) — Android 11 / Amlogic g12a
 # Works on Termux (Android), Linux, macOS, and WSL.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TOOLKIT_DIR="$HOME/jio-stb-root-tools"
+TOOLKIT_REPO="https://github.com/Massacre80/jio-stb-root-tools.git"
 GAPPS_URL="https://github.com/prnvitx-ctrl/Jio-stb-gapps/releases/latest/download/Gapps-Bundle-Android-11.zip"
 
 if [ -n "${PREFIX:-}" ]; then
@@ -23,7 +25,7 @@ calc_sha256() {
 }
 
 check_deps() {
-  for bin in adb curl unzip python3 gzip; do
+  for bin in adb git curl unzip python3 gzip; do
     if ! command -v "$bin" >/dev/null 2>&1; then
       echo "[x] Missing required tool: $bin"
       echo "    Install prerequisites from README first."
@@ -49,8 +51,26 @@ connect_stb() {
 
 check_root() {
   if ! adb_stb shell "su -c id" 2>/dev/null | grep -q "uid=0"; then
-    echo "[x] Magisk root (su) not detected. Complete Steps 2-4 (Unlock + Magisk) first and grant su on TV."
+    echo "[x] Magisk root (su) not detected. Complete Options 2 & 3 first and grant su on TV."
     return 1
+  fi
+  return 0
+}
+
+ensure_root_toolkit() {
+  if [ ! -d "$TOOLKIT_DIR" ]; then
+    echo "[*] Cloning Massacre80/jio-stb-root-tools into $TOOLKIT_DIR ..."
+    if ! git clone "$TOOLKIT_REPO" "$TOOLKIT_DIR"; then
+      echo "[x] Failed to clone jio-stb-root-tools. Check your internet connection."
+      return 1
+    fi
+  fi
+
+  chmod +x "$TOOLKIT_DIR/jio_stb_root.sh" "$TOOLKIT_DIR/full_backup.sh" "$TOOLKIT_DIR/restore_backup.sh" 2>/dev/null || true
+
+  if ! grep -q 'TMPDIR:-/tmp' "$TOOLKIT_DIR/jio_stb_root.sh"; then
+    echo "[*] Applying Termux /tmp compatibility fix..."
+    sed -i.bak 's|/tmp/magisk_work|${TMPDIR:-/tmp}/magisk_work\vert{}g' "$TOOLKIT_DIR/jio_stb_root.sh"
   fi
   return 0
 }
@@ -87,11 +107,11 @@ opt_compat_check() {
   echo ""
 
   DT_OK=1
-    if [ -n "$COMPAT" ] && ! echo "$COMPAT" | grep -qiE "amlogic,[[:space:]]*g12a"; then
+  if [ -n "$COMPAT" ] && ! echo "$COMPAT" | grep -qiE "amlogic,[[:space:]]*g12a"; then
     DT_OK=0
   fi
 
-  if { [ "$MODEL" = "JHSD200" ] || [ "$MODEL" = "JHSC200" ]; } \
+  if { [ "$MODEL" = "JHSD200" ] \vert{}\vert{} [ "$MODEL" = "JHSC200" ]; } \
      && [ "$ANDROID" = "11" ] \
      && [ "$ABI" = "armeabi-v7a" ] \
      && [ "$HARDWARE" = "amlogic" ] \
@@ -103,6 +123,72 @@ opt_compat_check() {
   fi
 }
 
+opt_unlock_bootloader() {
+  VBOOT="$(adb_stb shell getprop ro.boot.verifiedbootstate | tr -d '\r')"
+  if [ "$VBOOT" = "orange" ]; then
+    echo "[+] Bootloader is already UNLOCKED (verifiedbootstate=orange)."
+    echo "    Skip directly to Option 3 (Install Systemless Magisk)."
+    return
+  fi
+
+  ensure_root_toolkit || return
+
+  echo ""
+  echo "[*] Step 1/3: Checking toolkit status & deploying temporary root (tr069native)..."
+  (cd "$TOOLKIT_DIR" && ./jio_stb_root.sh --ip "$STB_IP" status)
+  (cd "$TOOLKIT_DIR" && ./jio_stb_root.sh --ip "$STB_IP" root) || {
+    echo "[x] Temporary root failed. Stop here and inspect the error above."
+    return
+  }
+
+  echo ""
+  echo "[*] Step 2/3: Running bootloader unlock --dry-run (safe preview, no writes)..."
+  (cd "$TOOLKIT_DIR" && ./jio_stb_root.sh --ip "$STB_IP" unlock --dry-run) || {
+    echo "[x] Dry-run failed. Do NOT proceed with unlock."
+    return
+  }
+
+  echo ""
+  echo "[!] Keep $TOOLKIT_DIR/backups/*/env_part.bin safe off-device and NEVER share it publicly."
+  read -rp "Dry-run looked good? Proceed with ACTUAL bootloader unlock now? [y/N]: " ans
+  if [[ "$ans" =~ ^[Yy]$ ]]; then
+    echo "[*] Step 3/3: Running unlock (type YES in ALL CAPS when prompted)..."
+    (cd "$TOOLKIT_DIR" && ./jio_stb_root.sh --ip "$STB_IP" unlock)
+    echo ""
+    echo "[*] After STB finishes rebooting (1-2 mins), use Option 9 to reconnect if IP changed, then run Option 3."
+  else
+    echo "[*] Aborted safely. Nothing was written to flash."
+  fi
+}
+
+opt_install_magisk() {
+  VBOOT="$(adb_stb shell getprop ro.boot.verifiedbootstate | tr -d '\r')"
+  if [ "$VBOOT" = "green" ]; then
+    echo "[x] Bootloader is STILL LOCKED (verifiedbootstate=green)."
+    echo "    Run Option 2 (Unlock Bootloader) first — flashing patched boot on a locked bootloader can soft-brick the STB."
+    return
+  elif [ "$VBOOT" != "orange" ]; then
+    echo "[!] Unexpected verifiedbootstate: '${VBOOT:-empty}' (expected 'orange')."
+    read -rp "Continue with Magisk install anyway? [y/N]: " force_ans
+    if [[ ! "$force_ans" =~ ^[Yy]$ ]]; then
+      echo "[*] Aborted safely."
+      return
+    fi
+  fi
+
+  ensure_root_toolkit || return
+
+  echo ""
+  echo "[*] Patching stock boot with Magisk & flashing (toolkit auto-backs up boot_stock.img)..."
+  (cd "$TOOLKIT_DIR" && ./jio_stb_root.sh --ip "$STB_IP" magisk)
+
+  echo ""
+  echo "=== Next Steps After Magisk Reboot ==="
+  echo "  1. Wait 1-2 minutes for the STB to boot."
+  echo "  2. Open the Magisk app on your TV (accept 'Requires additional setup' if prompted)."
+  echo "  3. Use Option 9 here to reconnect if needed, then run Option 4 (Backup) & Option 5 (GApps)."
+  echo "  4. Select 'Grant' on the TV Superuser popup when prompted."
+}
 
 opt_full_backup() {
   check_root || return
@@ -114,8 +200,8 @@ opt_full_backup() {
   mkdir -p "$BAK_DIR"
 
   echo "[*] Saving backups to: $BAK_DIR"
-  if [ -d "$HOME/jio-stb-root-tools/backups" ]; then
-    cp -r "$HOME/jio-stb-root-tools/backups" "$BAK_DIR/toolkit_backups" 2>/dev/null || true
+  if [ -d "$TOOLKIT_DIR/backups" ]; then
+    cp -r "$TOOLKIT_DIR/backups" "$BAK_DIR/toolkit_backups" 2>/dev/null || true
     echo "[+] Copied toolkit backups (env_part.bin / boot_stock.img)."
   fi
 
@@ -197,7 +283,7 @@ opt_ota_and_fixes() {
     adb_stb shell pm clear com.google.android.gsf
     adb_stb shell pm clear com.android.providers.downloads
     adb_stb reboot
-    echo "[*] Rebooting. After boot, open Play Store once on TV, then run Option 5."
+    echo "[*] Rebooting. After boot, open Play Store once on TV, then run Option 7."
   else
     echo "[*] Skipped GSF wipe (existing GSF registration preserved)."
   fi
@@ -212,42 +298,3 @@ opt_post_reg_refresh() {
   adb_stb shell pm enable --user 0 com.android.providers.downloads || true
   adb_stb shell pm enable --user 0 com.android.vending || true
   adb_stb shell pm clear com.android.vending
-  adb_stb shell pm clear com.google.android.gms
-  adb_stb shell pm clear com.android.providers.downloads
-  adb_stb reboot
-  echo "[+] Rebooting STB. Wait 1-2 minutes, then test Play Store downloads."
-}
-
-# --- Main ---
-check_deps
-STB_IP="${1:-}"
-connect_stb || true
-
-while true; do
-  echo ""
-  echo "=============================================="
-  echo "  Jio STB Helper (JHSD200 / JHSC200) | $STB_IP"
-  echo "=============================================="
-  echo "  1) Check Device Compatibility"
-  echo "  2) Full Stock Partition Backup (+ SHA-256)"
-  echo "  3) Download & Flash GApps Magisk Module"
-  echo "  4) Block OTA Updates + Play Store Fixes"
-  echo "  5) Extract 19-Digit GSF ID (for Certification)"
-  echo "  6) Post-Registration Play Store Refresh (Safe)"
-  echo "  7) Change STB IP / Reconnect ADB"
-  echo "  0) Exit"
-  echo "=============================================="
-  read -rp "Choose an option [0-7]: " choice
-
-  case "$choice" in
-    1) opt_compat_check ;;
-    2) opt_full_backup ;;
-    3) opt_install_gapps ;;
-    4) opt_ota_and_fixes ;;
-    5) opt_get_gsf ;;
-    6) opt_post_reg_refresh ;;
-    7) STB_IP=""; connect_stb ;;
-    0) echo "Bye!"; exit 0 ;;
-    *) echo "[!] Invalid choice." ;;
-  esac
-done
