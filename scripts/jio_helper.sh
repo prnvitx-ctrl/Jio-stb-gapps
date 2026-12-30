@@ -63,30 +63,46 @@ opt_compat_check() {
   ANDROID="$(adb_stb shell getprop ro.build.version.release | tr -d '\r')"
   BUILD="$(adb_stb shell getprop ro.build.fingerprint | tr -d '\r')"
   ABI="$(adb_stb shell getprop ro.product.cpu.abi | tr -d '\r')"
+  HARDWARE="$(adb_stb shell getprop ro.hardware | tr -d '\r')"
   KERNEL="$(adb_stb shell uname -r | tr -d '\r')"
   VBOOT="$(adb_stb shell getprop ro.boot.verifiedbootstate | tr -d '\r')"
-  COMPAT="$(adb_stb shell "cat /proc/device-tree/compatible 2>/dev/null | tr '\000' ' '" | tr -d '\r')"
+  COMPAT="$(adb_stb shell "cat /proc/device-tree/compatible 2>/dev/null" | tr '\0' ' ' | tr -d '\r')"
+  if [ -z "$COMPAT" ]; then
+    COMPAT="$(adb_stb shell "su -c 'cat /proc/device-tree/compatible' 2>/dev/null" | tr '\0' ' ' | tr -d '\r')"
+  fi
 
   echo "Model:      $MODEL"
   echo "Device:     $DEVICE"
   echo "Android:    $ANDROID"
   echo "ABI:        $ABI"
+  echo "Hardware:   $HARDWARE"
   echo "Kernel:     $KERNEL"
   echo "VBoot:      $VBOOT"
   echo "Build:      $BUILD"
-  echo "Compatible: $COMPAT"
+  if [ -n "$COMPAT" ]; then
+    echo "Compatible: $COMPAT"
+  else
+    echo "Compatible: (requires root — verified via ro.hardware)"
+  fi
   echo ""
+
+  DT_OK=1
+  if [ -n "$COMPAT" ] && ! echo "$COMPAT" | grep -q "amlogic,g12a"; then
+    DT_OK=0
+  fi
 
   if { [ "$MODEL" = "JHSD200" ] || [ "$MODEL" = "JHSC200" ]; } \
      && [ "$ANDROID" = "11" ] \
      && [ "$ABI" = "armeabi-v7a" ] \
-     && echo "$COMPAT" | grep -q "amlogic,g12a"; then
-    echo "[+] PASS: Supported device detected ($MODEL, Android 11, armeabi-v7a, g12a)."
+     && [ "$HARDWARE" = "amlogic" ] \
+     && [ "$DT_OK" -eq 1 ]; then
+    echo "[+] PASS: Supported device detected ($MODEL, Android 11, armeabi-v7a, Amlogic)."
   else
-    echo "[!] WARNING: Device does NOT match JHSD200/JHSC200 + Android 11 + armeabi-v7a + amlogic,g12a."
+    echo "[!] WARNING: Device does NOT match JHSD200/JHSC200 + Android 11 + armeabi-v7a + Amlogic g12a."
     echo "    Do NOT flash files from this repo on unsupported hardware."
   fi
 }
+
 
 opt_full_backup() {
   check_root || return
