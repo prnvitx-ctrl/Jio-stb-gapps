@@ -70,7 +70,7 @@ ensure_root_toolkit() {
 
   if ! grep -q 'TMPDIR:-/tmp' "$TOOLKIT_DIR/jio_stb_root.sh"; then
     echo "[*] Applying Termux /tmp compatibility fix..."
-    sed -i.bak 's|/tmp/magisk_work|${TMPDIR:-/tmp}/magisk_work\vert{}g' "$TOOLKIT_DIR/jio_stb_root.sh"
+    sed -i.bak 's|/tmp/magisk_work|${TMPDIR:-/tmp}/magisk_work|g' "$TOOLKIT_DIR/jio_stb_root.sh"
   fi
   return 0
 }
@@ -111,7 +111,7 @@ opt_compat_check() {
     DT_OK=0
   fi
 
-  if { [ "$MODEL" = "JHSD200" ] \vert{}\vert{} [ "$MODEL" = "JHSC200" ]; } \
+  if { [ "$MODEL" = "JHSD200" ] || [ "$MODEL" = "JHSC200" ]; } \
      && [ "$ANDROID" = "11" ] \
      && [ "$ABI" = "armeabi-v7a" ] \
      && [ "$HARDWARE" = "amlogic" ] \
