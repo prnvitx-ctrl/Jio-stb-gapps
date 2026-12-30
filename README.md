@@ -31,7 +31,7 @@ All pre-tested flashable modules and custom files are hosted in the **[Releases]
 Avoid long copy-paste errors in Termux or PC terminals by running the interactive menu script in `scripts/`. It walks through the entire process step-by-step — hardware check, bootloader unlock (via `Massacre80/jio-stb-root-tools` with automatic dry-run & Termux `/tmp` fix), systemless Magisk install, SHA-256 verified backup, GApps flashing, OTA blocking, GSF ID extraction, and safe post-registration Play Store refresh:
 
 ```bash
-git clone [https://github.com/prnvitx-ctrl/Jio-stb-gapps.git](https://github.com/prnvitx-ctrl/Jio-stb-gapps.git)
+git clone https://github.com/prnvitx-ctrl/Jio-stb-gapps.git
 cd Jio-stb-gapps
 bash scripts/jio_helper.sh
 ```
