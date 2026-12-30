@@ -4,3 +4,7 @@
 *.img.gz
 *.bin
 *.db
+adbkey
+adbkey.pub
+*.bak
+__pycache__/
