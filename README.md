@@ -230,7 +230,7 @@ This automatically dumps `backups/<timestamp>/boot_stock.img` (`16 MiB`), patche
 
 ## 💾 Step 5: Complete Stock Partition Backup (Mandatory Before Modding)
 
-Now that Magisk `su` is active, save a verified copy of all critical partitions (`boot`, `dtbo`, `recovery`, `vbmeta`, and `super`) to a folder you can easily copy to Google Drive or a PC:
+Now that Magisk `su` is active, save a verified copy of all critical partitions (`boot`, `dtbo`, `recovery`, `vbmeta`, `logo`, and `super`) to a folder you can easily copy to Google Drive or a PC:
 
 ```bash
 # On Termux (visible in Phone File Manager -> Download):
@@ -243,13 +243,13 @@ mkdir -p "$BAK_DIR"
 # 1. Copy env_part.bin & boot_stock.img from the toolkit's backups/ folder
 cp -r ~/jio-stb-root-tools/backups "$BAK_DIR/toolkit_backups" 2>/dev/null || true
 
-# 2. Back up dtbo, recovery, vbmeta, and current boot (~50 MiB total)
-adb -s "$STB_IP:5555" shell 'su -c "mkdir -p /data/local/tmp/jio_bak && \
-  for p in boot dtbo recovery vbmeta; do \
-    dd if=/dev/block/by-name/$p of=/data/local/tmp/jio_bak/${p}.img bs=1M; \
-  done && chmod 644 /data/local/tmp/jio_bak/*"'
-adb -s "$STB_IP:5555" pull /data/local/tmp/jio_bak/. "$BAK_DIR/"
-adb -s "$STB_IP:5555" shell 'su -c "rm -rf /data/local/tmp/jio_bak"'
+# 2. Back up boot, dtbo, recovery, vbmeta, and logo (~58 MiB total)
+adb -s "$STB_IP:5555" shell 'su -c "mkdir -p /data/local/tmp/jio_bak && for p in boot dtbo recovery vbmeta logo; do if [ -e /dev/block/by-name/\$p ]; then dd if=/dev/block/by-name/\$p of=/data/local/tmp/jio_bak/\${p}.img bs=1M; fi; done && chmod 644 /data/local/tmp/jio_bak/*"'
+if adb -s "$STB_IP:5555" pull /data/local/tmp/jio_bak/. "$BAK_DIR/"; then
+  adb -s "$STB_IP:5555" shell 'su -c "rm -rf /data/local/tmp/jio_bak"'
+else
+  echo "[x] Failed to pull partition backups (temp copy kept on STB)."
+fi
 
 # 3. Stream compressed super partition (~900 MiB compressed, zero STB space used)
 adb -s "$STB_IP:5555" exec-out 'su -c "dd if=/dev/block/by-name/super bs=4M 2>/dev/null"' \
@@ -261,6 +261,7 @@ echo "---STB_SHA256---" && adb -s "$STB_IP:5555" shell 'su -c "sha256sum /dev/bl
 ```
 
 Move or upload `$BAK_DIR` to **Google Drive / PC** so your backups stay safe even if your phone is reset. *(Note: `full_backup.sh` from the toolkit can also be run now, though non-blocking warnings like `cannot read main disk size` or `tail_gpt: dd: -512 < 0` are expected on Android 11 builds.)*
+
 
 ---
 
