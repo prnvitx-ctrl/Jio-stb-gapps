@@ -298,3 +298,47 @@ opt_post_reg_refresh() {
   adb_stb shell pm enable --user 0 com.android.providers.downloads || true
   adb_stb shell pm enable --user 0 com.android.vending || true
   adb_stb shell pm clear com.android.vending
+  adb_stb shell pm clear com.google.android.gms
+  adb_stb shell pm clear com.android.providers.downloads
+  adb_stb reboot
+  echo "[+] Rebooting STB. Wait 1-2 minutes, then test Play Store downloads."
+}
+
+# --- Main ---
+check_deps
+STB_IP="${1:-}"
+connect_stb || true
+
+while true; do
+  echo ""
+  echo "==================================================="
+  echo "  Jio STB All-in-One Helper (JHSD200/JHSC200)"
+  echo "  Target: $STB_IP"
+  echo "==================================================="
+  echo "  1) Check Device Compatibility"
+  echo "  2) Temp Root & Unlock Bootloader (dry-run + env)"
+  echo "  3) Install Systemless Magisk (auto-patch boot)"
+  echo "  4) Full Stock Partition Backup (+ SHA-256)"
+  echo "  5) Download & Flash GApps Magisk Module"
+  echo "  6) Block OTA Updates + Play Store Fixes"
+  echo "  7) Extract 19-Digit GSF ID (for Certification)"
+  echo "  8) Post-Registration Play Store Refresh (Safe)"
+  echo "  9) Change STB IP / Reconnect ADB"
+  echo "  0) Exit"
+  echo "==================================================="
+  read -rp "Choose an option [0-9]: " choice
+
+  case "$choice" in
+    1) opt_compat_check ;;
+    2) opt_unlock_bootloader ;;
+    3) opt_install_magisk ;;
+    4) opt_full_backup ;;
+    5) opt_install_gapps ;;
+    6) opt_ota_and_fixes ;;
+    7) opt_get_gsf ;;
+    8) opt_post_reg_refresh ;;
+    9) STB_IP=""; connect_stb ;;
+    0) echo "Bye!"; exit 0 ;;
+    *) echo "[!] Invalid choice." ;;
+  esac
+done
