@@ -1,237 +1,376 @@
-# Jio STB (JHSD200) — Bootloader Unlock & Magisk Root Guide
+# Jio STB (JHSD200 / Franklin) — Bootloader Unlock & Systemless Magisk Root Guide
 
 ![Device](https://img.shields.io/badge/Device-Jio%20STB%20JHSD200%20(franklin)-blue)
 ![SoC](https://img.shields.io/badge/SoC-Amlogic%20S905X2%20(g12a)-orange)
-![Android](https://img.shields.io/badge/Android-11%20(Stock%20JioOS)-green)
-![Root](https://img.shields.io/badge/Root-Magisk-00AF9C)
+![Android](https://img.shields.io/badge/Android-11%20(Jio%20UHDHybridSTB)-green)
+![Root](https://img.shields.io/badge/Root-Magisk%20(Systemless)-00AF9C)
 
-A step-by-step guide and toolkit for unlocking the bootloader and rooting the **Jio Set-Top Box (`JHSD200`)** using **Magisk**, while keeping a full verifiable stock backup.
+A verified, **Fastboot-free & TWRP-free** guide to unlocking the bootloader and achieving systemless Magisk root on the **Jio UHD Hybrid Set-Top Box (`JHSD200`, codename `franklin`)** using the `tr069native` temporary root toolchain over network ADB (tested from an Android phone via Termux).
 
 ---
 
 > [!CAUTION]
 > **Read Before Proceeding**
-> - **Brick Risk:** Unlocking the bootloader or flashing mismatched `boot`/`recovery`/`vbmeta` images can permanently brick your device. On many `JHSD200` units, hardware recovery and USB BootROM access are restricted—assume a bad flash may be unrecoverable without a prior backup and working recovery path.
-> - **Model Lock:** Only follow this guide if your exact hardware matches the table below. Do **not** flash images built for `JMSC200A`, `JMSB200A`, or `JMSD200A` onto a `JHSD200`.
-> - **Warranty & Terms:** Modifying a leased/ISP-provided set-top box may void support or violate service terms. Proceed at your own risk.
+> - **No Fastboot / No TWRP:** Stock Jio bootloader disables standard `fastboot flashing unlock` / recovery flashing. Do **not** run `adb reboot bootloader` or `fastboot flash` commands from generic guides.
+> - **Firmware-Specific:** Verified on `JHSD200` build **`11.3.46`** (`Jio/UHDHybridSTB/franklin:11/11.3.46/20260917:user/release-keys`). Do not use `JMSC200A` / `JMSB200A` / `JMSD200A` files.
+> - **Irreversible Brick Risk:** Always back up `env` and `boot` before flashing. The unlock tool writes both redundant copies of the U-Boot `env` partition with valid CRC32; a bad write can brick the box.
+> - **Warranty & Terms:** Modifying an ISP-provided STB may void warranty/service terms. Use at your own risk.
 
 ---
 
-## 📦 Tested Hardware
+## 📦 Tested Hardware & Build
 
 | Specification | Value |
 | :--- | :--- |
 | **Model** | Jio UHD Hybrid STB (`JHSD200`) |
 | **Codename** | `franklin` |
 | **SoC** | Amlogic S905X2 (`amlogic,g12a`) |
-| **RAM / Storage** | 2 GB DDR4 / 8 GB eMMC |
-| **Wi-Fi / BT** | Realtek `RTL8822CS` (`024C:C822`) |
-| **Stock Firmware** | Android 11 (Kernel `4.9.269`) |
+| **Userspace ABI** | `armeabi-v7a` (32-bit) |
+| **RAM / Storage** | 2 GB DDR4 / 8 GB eMMC (~3.9 GB `/data`) |
+| **Stock Firmware** | Android 11 / Build `11.3.46` (Kernel `4.9.269`) |
+| **Root Method** | Systemless Magisk (patched `boot` partition) |
+| **Unlock Method** | Direct U-Boot `env` partition patch (`lock=10001000 -> 10100000`) |
+
+### Observed Partition Layout
+
+| Partition | Start Sector | Size (Sectors) | Size |
+| :--- | :--- | :--- | :--- |
+| `env` | `2531328` | `16384` | 8 MiB (`8,388,608` bytes) |
+| `boot` | `2809856` | `32768` | 16 MiB (`16,777,216` bytes) |
+| `super` | — | — | ~1.71 GiB |
 
 ---
 
 ## 📋 Prerequisites
 
-- **Network ADB Enabled** on your Jio STB (port `5555` open on local Wi-Fi/Ethernet).
-- **PC (Windows/Linux)** or **Android Phone with Termux** (`android-tools` / `adb` & `fastboot` installed).
-- **USB Mouse & Keyboard** (recommended for navigating Magisk/TWRP and first-boot prompts).
-- **USB Pendrive (4 GB+)** formatted as FAT32/exFAT (recommended for TWRP backups).
-- Latest **[Magisk APK](https://github.com/topjohnwu/Magisk/releases)**.
-- Stock `boot.img` matching your exact firmware build (or dump it after obtaining temporary root/recovery access).
+- **Network ADB enabled** on the STB (`port 5555`).
+- **Android Phone with Termux** (recommended) or Linux/PC with `adb`.
+  - In Termux:
+    ```bash
+    pkg update && pkg upgrade -y
+    pkg install android-tools git python curl unzip sqlite -y
+    termux-setup-storage
+    ```
+- **Same Wi-Fi/LAN** between phone/PC and STB.
+- **[Massacre80/jio-stb-root-tools](https://github.com/Massacre80/jio-stb-root-tools)** (or compatible `jio_stb_root.sh` toolkit).
+- Optional: USB mouse for easier Magisk app navigation on TV.
 
 ---
 
-## 🛠️ Step 1: Connect & Verify Hardware
+## 🛠️ Step 1: Connect & Verify Device
 
-Connect to your STB over ADB and confirm the model, codename, SoC, and current bootloader lock status:
-
-```sh
+```bash
 adb connect <STB_IP>:5555
 adb devices
 ```
 
-Run the verification check:
+Confirm model, firmware, and ABI:
 
-```sh
-adb shell '
-echo "Model:   $(getprop ro.product.model)"
-echo "Device:  $(getprop ro.product.device)"
-echo "Android: $(getprop ro.build.version.release)"
-echo "Kernel:  $(uname -r)"
-echo "VBoot:   $(getprop ro.boot.verifiedbootstate)"
-echo "Locked:  $(getprop ro.boot.flash.locked)"
-cat /proc/device-tree/compatible 2>/dev/null | tr "\000" "\n"
-'
+```bash
+adb shell getprop ro.product.model
+adb shell getprop ro.build.fingerprint
+adb shell getprop ro.product.cpu.abi
 ```
 
-Confirm:
-- `Device` is **`franklin`**
-- `compatible` includes **`amlogic,g12a`**
-- If `Locked` is `0` (or `VBoot` is `orange`), your bootloader is already unlocked and you can jump straight to **Step 3 / Step 4**.
+Expected:
+- Model: `JHSD200`
+- Fingerprint: `Jio/UHDHybridSTB/franklin:11/11.3.46/...`
+- ABI: `armeabi-v7a`
+
+Clone the toolkit and set permissions:
+
+```bash
+cd ~
+git clone https://github.com/Massacre80/jio-stb-root-tools.git
+cd jio-stb-root-tools
+chmod +x jio_stb_root.sh full_backup.sh restore_backup.sh
+```
+
+Check status:
+
+```bash
+./jio_stb_root.sh --ip <STB_IP> status
+```
 
 ---
 
-## 💾 Step 2: Back Up Stock Partitions (Mandatory)
+## 🔑 Step 2: Deploy Temporary Root (`tr069native`)
+
+Because Magisk `su` is not present yet, the toolkit uses a temporary root via the `tr069native` domain:
+
+```bash
+./jio_stb_root.sh --ip <STB_IP> root
+```
+
+Expected output:
+```text
+[+] ROOT SHELL ACTIVE: uid=0(root) gid=0(root) ... context=u:r:tr069native:s0
+[+] usage: adb -s <STB_IP>:5555 shell "/data/local/tmp/root.sh '<cmd>'"
+```
+
+---
+
+## 💾 Step 3: Backup Stock Partitions
 
 > [!IMPORTANT]
-> Never flash a patched `boot.img`, TWRP, or custom ROM without backing up your stock partitions and verifying their checksums first.
+> Never unlock or flash Magisk without backups of `env` and stock `boot`.
 
-If you have shell/root or TWRP access, back up `boot`, `recovery`, `dtbo`, `vbmeta`, and `super`:
+### 3.1 Pre-Magisk Backup Workaround
+Before Magisk is installed, `su` does not exist on the device, so `full_backup.sh` (`su -c ...`) fails unless adapted:
 
-```sh
-# Dump critical partitions (51 MB total)
-adb shell 'su -c "mkdir -p /data/local/tmp/stock_bak && \
-  for p in boot recovery dtbo vbmeta; do \
-    dd if=/dev/block/by-name/$p of=/data/local/tmp/stock_bak/${p}.img bs=1M; \
-  done && chmod 644 /data/local/tmp/stock_bak/*"'
-
-mkdir -p ./jhsd200_stock_bak
-adb pull /data/local/tmp/stock_bak/. ./jhsd200_stock_bak/
-adb shell 'su -c "rm -rf /data/local/tmp/stock_bak"'
+```bash
+sed -i 's/su -c/sh -c/g' full_backup.sh
+./full_backup.sh --ip <STB_IP>
 ```
-
-Stream and compress the full `super` partition (`~1.71 GB`) directly to your PC/phone without using STB storage, then verify SHA-256:
-
-```sh
-adb exec-out 'su -c "dd if=/dev/block/by-name/super bs=4M 2>/dev/null"' \
-  | gzip -1 > ./jhsd200_stock_bak/super.img.gz
-
-# Verify integrity (both hashes must match)
-gzip -dc ./jhsd200_stock_bak/super.img.gz | sha256sum
-adb shell 'su -c "sha256sum /dev/block/by-name/super"'
-```
-
-Store `jhsd200_stock_bak/` safely on Google Drive or a PC.
-
----
-
-## 🔓 Step 3: Unlock the Bootloader
-
-> [!WARNING]
-> Unlocking the bootloader typically triggers a factory reset and wipes `/data`. Back up any important apps or settings before continuing.
-
-1. Reboot the STB into bootloader/fastboot mode:
-   ```sh
-   adb reboot bootloader
-   ```
-2. Verify fastboot detection (over USB A-to-A cable on a PC):
-   ```sh
-   fastboot devices
-   ```
-3. Unlock the bootloader:
-   ```sh
-   fastboot flashing unlock
-   ```
-   *(If your U-Boot build uses legacy commands, try `fastboot oem unlock` instead.)*
-4. Confirm on screen (if prompted) and reboot:
-   ```sh
-   fastboot reboot
-   ```
 
 > [!NOTE]
-> Some Jio STB firmware builds restrict standard `fastboot` commands. If your unit requires a firmware-specific U-Boot / Stage-2 unlock script, place your script in `scripts/` and link the exact instructions here.
+> On `JHSD200` build `11.3.46`, `full_backup.sh` may report:
+> - `cannot read main disk size` / `tail_gpt: dd: -512 < 0`
+> - `Magisk su not available — skipping /data/vendor/mediadrm`
+> - `find: 'shasum': No such file or directory`
+>
+> These are non-blocking on this build. The mandatory `env_part.bin` and `boot_stock.img` backups are still created during the `unlock` and `magisk` stages.
+
+### 3.2 Mandatory Backups To Keep Safe
+Ensure you copy these outside the phone/STB (e.g., Google Drive / SD card / PC):
+- `backups/<timestamp>/env_part.bin` (8 MiB stock U-Boot environment)
+- `backups/<timestamp>/env_unlocked.bin` (unlocked env reference; do not restore to relock)
+- `backups/<timestamp>/boot_stock.img` (16 MiB stock boot image)
 
 ---
 
-## 🧬 Step 4: Root with Magisk
+## 🔓 Step 4: Unlock Bootloader via `env` Partition Patch
 
-### 1. Install the Magisk App
-Download the latest official Magisk APK and install it on your STB (or patch `boot.img` on any Android phone using the same Magisk version):
-
-```sh
-adb install -r Magisk-vXX.X.apk
+### 4.1 Dry-Run First
+```bash
+./jio_stb_root.sh --ip <STB_IP> unlock --dry-run
 ```
 
-### 2. Patch Stock `boot.img`
-1. Push your stock `boot.img` to `/sdcard/Download/`:
-   ```sh
-   adb push ./jhsd200_stock_bak/boot.img /sdcard/Download/boot.img
-   ```
-2. Open the **Magisk** app (use a USB mouse if D-pad navigation is limited).
-3. Tap **Install → Select and Patch a File**, then select `/sdcard/Download/boot.img`.
-4. Tap **Let's Go** and wait for `All done!`.
-5. Pull the patched image back to your PC/phone:
-   ```sh
-   adb pull /sdcard/Download/magisk_patched-*.img ./magisk_patched.img
-   ```
+Output confirms:
+- `env` partition (`start=2531328, size=16384 sectors`)
+- Local and `/sdcard/env_part.bin` backup
+- Patch preview (`lock=10001000 -> 10100000`)
 
-### 3. Flash the Patched `boot.img`
-
-**Option A — Via Fastboot (Recommended):**
-```sh
-adb reboot bootloader
-fastboot flash boot magisk_patched.img
-fastboot reboot
+### 4.2 Perform Actual Unlock
+```bash
+./jio_stb_root.sh --ip <STB_IP> unlock
 ```
 
-**Option B — Via TWRP Recovery:**
-1. Copy `magisk_patched.img` to a USB pendrive and plug it into the STB.
-2. Boot into TWRP (`adb reboot recovery`).
-3. Go to **Install → Install Image → Select Storage (USB OTG)**, pick `magisk_patched.img`, select the **Boot** partition, and swipe to flash.
-4. Reboot to System.
+When prompted:
+```text
+>>> WRITE the unlocked env to flash? ... Type YES to continue:
+```
+Type **`YES`** in ALL CAPS and press Enter.  
+*(Lowercase `yes` aborts safely with `[x] aborted by user`.)*
 
-### 4. Verify Root Access
-Once the box boots back into Android:
+What the script does:
+1. Backs up both redundant copies (`0x0` and `0x10000`, 64 KiB each).
+2. Patches lock bit `10001000` → `10100000` while keeping `EnableSelinux=enforcing`.
+3. Recomputes/validates CRC32 (`crc=0xed83a9eb` on stock `11.3.46`).
+4. Writes `env`, reads back to `/sdcard/env_verify.bin`, verifies CRC.
+5. Reboots STB and waits for ADB.
 
-```sh
+Success confirmation:
+```text
+[+] BOOTLOADER UNLOCKED (device_state=unlocked, verifiedbootstate=orange)
+STEP 2 COMPLETE: Bootloader is now UNLOCKED
+```
+
+> [!NOTE]
+> If DHCP assigns a new IP after reboot, run `adb connect <NEW_IP>:5555` before continuing. Give the box 1–2 minutes to boot fully.
+
+---
+
+## 🧬 Step 5: Systemless Magisk Installation
+
+### 5.1 Fix Termux `/tmp` Permission Issue
+Termux cannot create files directly in `/tmp`. Patch the script to use `$TMPDIR`:
+
+```bash
+mkdir -p $PREFIX/tmp
+export TMPDIR=$PREFIX/tmp
+sed -i 's|/tmp/magisk_work|${TMPDIR:-/tmp}/magisk_work|g' jio_stb_root.sh
+```
+
+### 5.2 Run Magisk Stage
+```bash
+./jio_stb_root.sh --ip <STB_IP> magisk
+```
+
+The script will:
+1. Download Magisk (`v31.1` or configured version).
+2. Dump stock `boot` (`16,777,216` bytes) → `backups/<timestamp>/boot_stock.img`.
+3. Push `boot_patch.sh` kit and run headless (`BOOTMODE=true`).
+4. Write patched `boot_magisk.img`, flash it, and verify SHA-256 readback.
+5. Install the Magisk APK and reboot.
+
+> [!NOTE]
+> `Failed to patch` messages related to DTB/fstab during `boot_patch.sh` are expected/harmless on Amlogic because `dtbo`/`dt` are stored separately. The boot image patch and flash still succeed.
+
+### 5.3 First Boot & Approving Shell
+1. After reboot, open **Magisk app** on TV.
+2. If a **"Requires additional setup"** popup appears, let it reboot once.
+3. Go to **Superuser** tab → tap **`+` / menu** → enable **`Shell` (`com.android.shell`)**.
+4. Verify from Termux/ADB:
+
+```bash
 adb connect <STB_IP>:5555
 adb shell "su -c id"
 ```
 
-Accept the superuser prompt on the TV screen. Output should show:
+Expected:
 ```text
-uid=0(root) gid=0(root) context=u:r:magisk:s0
+uid=0(root) gid=0(root) groups=0(root) context=u:r:magisk:s0
 ```
 
 ---
 
-## 🛡️ Step 5: Recommended Post-Root Steps
+## 🛡️ Step 6: Recommended Post-Root Actions
 
-Block silent Jio OTA updates so a firmware push doesn't overwrite root or lock out ADB:
-
-```sh
-adb shell settings put global adb_allowed_connection_time 0
-adb shell settings put global ota_disable_automatic_update 1
-adb shell pm disable-user --user 0 com.jio.httpupdate
-adb shell pm disable-user --user 0 com.jio.usbupdate
+### 6.1 Jio App Maintenance (Optional)
+```bash
+adb shell pm clear com.jio.jiopay
+adb shell pm clear com.media.jio.sso.stb
+adb shell pm enable --user 0 com.jio.myjiotv
+adb shell am start -n com.media.jio.sso.stb/.activity.MediaLoginActivity
 ```
 
-> [!TIP]
-> On `JHSD200` / `JHSC200` boxes, **avoid disabling `com.jio.tr069client`** if your ADB-on-boot setup relies on it.
+> [!NOTE]
+> `com.jio.myjio` is a mobile MyJio package; on Jio STB, `pm clear com.jio.myjio` may return `Failed` if the package is absent or protected. Check with `pm list packages | grep -i jio` (in TV shell, use `pm list packages jio` if `grep` is unavailable).
 
-### Optional Next Steps
-- **GApps Bundle:** Download from the **[Releases](https://github.com/<YOUR_USERNAME>/<YOUR_REPO>/releases)** page.
-- **Custom Launcher:** Install an alternative launcher (e.g., Projectivy / CleanYourTV) *before* disabling the stock Jio launcher.
+### 6.2 Systemless GApps (Android TV 11, 32-bit ARM)
+
+> [!WARNING]
+> Official `MindTheGapps/11.0.0-arm-ATV` recovery zips are **not** Magisk modules. Do **not** flash them via Magisk `Install from storage`. Use a Magisk-module repack containing `module.prop` (e.g., `Gapps-Bundle-Android-11.zip` / `MindTheGapps-11.0.0-arm-ATV-Magisk.zip`).
+
+Verify it is a real Magisk module:
+```bash
+unzip -l Gapps-Bundle-Android-11.zip | grep module.prop
+```
+
+Push and install:
+```bash
+adb push Gapps-Bundle-Android-11.zip /sdcard/
+adb shell "su -c 'magisk --install-module /sdcard/Gapps-Bundle-Android-11.zip'"
+adb reboot
+```
+
+### 6.3 Play Store "Pending" / "Something went wrong" / Uncertified Fix
+
+#### A. Get the Real 19-digit GSF ID (Not `settings get secure android_id`)
+`settings get secure android_id` returns the 16-char SSAID. Play Store certification requires the 19-digit GSF ID from `gservices.db`.
+
+On TV shell (`tv:/ $`):
+```sh
+su -c "cp /data/data/com.google.android.gsf/databases/gservices.db /sdcard/gservices.db"
+su -c "chmod 644 /sdcard/gservices.db"
+```
+
+On Termux:
+```bash
+pkg install sqlite -y
+adb pull /sdcard/gservices.db ~/gservices.db
+sqlite3 ~/gservices.db "select * from main where name = 'android_id';"
+```
+
+Example output:
+```text
+android_id | '3743354896025824987'
+```
+
+Register that 19-digit number at:
+**https://www.google.com/android/uncertified**
+
+#### B. Bypass Captive Portal & Metered Wi-Fi Checks
+```bash
+adb shell settings put global captive_portal_detection_enabled 0
+adb shell settings put global captive_portal_mode 0
+adb shell settings put global private_dns_mode off
+adb shell settings put global auto_time 1
+adb shell settings put global auto_time_zone 1
+```
+
+Mark your Wi-Fi SSID as unmetered (replace `<YOUR_SSID>`):
+```bash
+adb shell cmd netpolicy set metered-network "<YOUR_SSID>" false
+```
+
+#### C. Permissions, Clear Data & Reboot
+```bash
+adb shell pm enable --user 0 com.android.vending
+adb shell appops set com.android.vending REQUEST_INSTALL_PACKAGES allow
+adb shell appops set --uid com.android.vending MANAGE_EXTERNAL_STORAGE allow
+adb shell pm clear com.android.vending
+adb shell pm clear com.google.android.gms
+adb shell pm clear com.google.android.gsf
+adb shell pm clear com.android.providers.downloads
+adb shell am force-stop com.android.vending
+adb shell am force-stop com.google.android.gms
+adb shell am force-stop com.android.providers.downloads
+adb reboot
+```
+
+> [!NOTE]
+> - `WRITE_EXTERNAL_STORAGE` is deprecated on Android 11 and may throw `Failed transaction (2147483646)` if invoked incorrectly; Play Store does not require it.
+> - Always prefix `adb shell` when running from Termux, or drop `adb shell` when already inside `tv:/ $`.
+> - If downloads still queue, wait 15–60 minutes after GSF registration or sideload APKs directly with `adb install -r <file.apk>`.
+> - **`jio-fixes.zip`** from `JMSB200A` / `JMSK200A` repos is **not officially verified for JHSD200 v2 / 11.3.46** and contains patched firmware-specific files (`PackageInstaller.apk`, `services.jar`). Do not flash blindly.
+
+### 6.4 Remote Sending Multiple Swipes Per Click
+Replace weak remote batteries first, then adjust key-repeat timing:
+```bash
+adb shell settings put secure key_repeat_timeout 1000
+adb shell settings put secure key_repeat_delay 300
+```
+If it persists, check duplicate hardware events:
+```bash
+adb shell getevent -lt
+```
 
 ---
 
-## 🔄 Restore Stock Firmware / Unroot
+## 🔄 Recovery / Unbrick
 
-To remove Magisk and revert to stock `boot`:
-
-```sh
-# Via Fastboot
-adb reboot bootloader
-fastboot flash boot ./jhsd200_stock_bak/boot.img
-fastboot flash dtbo ./jhsd200_stock_bak/dtbo.img
-fastboot flash vbmeta ./jhsd200_stock_bak/vbmeta.img
-fastboot reboot
+### Remove Bad Magisk Modules (Bootloop Recovery)
+If the box boots or ADB becomes available:
+```bash
+adb shell "su -c 'magisk --remove-modules'"
+adb reboot
 ```
 
-If you also modified `super` and want a full restore to stock JioOS, decompress `super.img.gz` (`gunzip -k super.img.gz`) and flash `super.img` via TWRP or fastboot, then perform **Wipe → Format Data**.
+### Restore Stock `boot` / `env`
+- Restore stock boot image:
+  ```bash
+  ./jio_stb_root.sh --ip <STB_IP> restore-boot backups/<timestamp>/boot_stock.img
+  ```
+- Restore stock `env` (re-lock bootloader):
+  ```bash
+  ./jio_stb_root.sh --ip <STB_IP> restore-env backups/<timestamp>/env_part.bin
+  ```
 
 ---
 
 ## ❓ Troubleshooting
 
-- **`adb connect` says `Connection refused`:** Your router likely assigned the STB a new IP address after reboot. Check the current IP in **TV Settings → Network** or scan your subnet for port `5555`.
-- **Bootloop after flashing `magisk_patched.img`:** Reboot into fastboot or TWRP and re-flash your original backed-up `boot.img`. Make sure `boot.img` came from the *exact* same firmware version installed on the box.
-- **Magisk UI hard to navigate with Jio remote:** Plug in a standard USB mouse to complete patching and grant initial root permissions.
+| Issue | Cause / Fix |
+| :--- | :--- |
+| `failed to authenticate` on ADB | Accept "Allow USB debugging" popup on TV screen; run `adb connect <IP>:5555` again. |
+| `cd: .../jio-stb-root-tools: No such file` | Clone the repo first: `git clone https://github.com/Massacre80/jio-stb-root-tools.git` and `cd` into it. |
+| `no su` during `full_backup.sh` | Run `./jio_stb_root.sh --ip <IP> root` first, or `sed -i 's/su -c/sh -c/g' full_backup.sh`. |
+| `cannot read main disk size` / `tail_gpt: dd: -512 < 0` | `mmcblk0` size missing in sysfs on this build; rely on `env_part.bin` + `boot_stock.img` backups. |
+| `mktemp: failed to create directory '/tmp/magisk_work.XXXXXX'` | Termux `/tmp` not writable; set `TMPDIR=$PREFIX/tmp` and patch `jio_stb_root.sh`. |
+| Unlock aborts with `[x] aborted by user` | Prompt requires exact uppercase `YES`, not `yes`. |
+| `sqlite3: inaccessible or not found` on TV | Stock TV lacks `sqlite3`. Copy `gservices.db` to `/sdcard`, pull to Termux, run `pkg install sqlite -y`, then query. |
+| `WRITE_EXTERNAL_STORAGE` / `Failed transaction (2147483646)` | Use `adb shell ...` from Termux; Android 11 deprecates write storage grant for Play Store. |
+| `Failed` on `pm clear com.jio.myjio` | Package may be absent or protected; verify with `pm list packages jio`. |
+| Play Store stuck on "Pending" | Register 19-digit GSF ID, disable captive portal, mark Wi-Fi unmetered, clear `vending`/`gms`/`gsf`, or sideload via `adb install -r`. |
+| Remote sends 2–3 swipes per click | Replace battery; set `key_repeat_timeout 1000` and `key_repeat_delay 300`. |
 
 ---
 
 ## 🙏 Credits & Disclaimer
 
+- **[Massacre80/jio-stb-root-tools](https://github.com/Massacre80/jio-stb-root-tools)** — `tr069native` temporary root, `env` unlock, and Magisk automation.
 - **[topjohnwu/Magisk](https://github.com/topjohnwu/Magisk)** — Magisk root framework.
-- **Jio STB Modding Community** — Reverse engineering, ADB unlock tooling, and hardware documentation.
-- This repository is for educational and personal-device preservation purposes only and is not affiliated with Reliance Jio.
+- **OpenJioSTB / Systemless GApps community** — Android TV MindTheGapps repacks.
+- Educational and personal-device preservation purposes only. Not affiliated with Reliance Jio.
