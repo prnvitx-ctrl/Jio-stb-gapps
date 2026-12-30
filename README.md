@@ -74,16 +74,16 @@ bash scripts/jio_helper.sh
   - **Android Phone with Termux (Easiest / No PC needed):**
     ```bash
     pkg update && pkg upgrade -y
-    pkg install android-tools git python curl unzip -y
+    pkg install android-tools git python curl unzip gzip -y
     termux-setup-storage
     ```
   - **Linux (Debian / Ubuntu / WSL):**
     ```bash
-    sudo apt update && sudo apt install -y adb git python3 curl unzip
+    sudo apt update && sudo apt install -y adb git python3 curl unzip gzip
     ```
   - **macOS (Homebrew):**
     ```bash
-    brew install android-platform-tools git python curl unzip
+    brew install android-platform-tools git python curl unzip gzip
     ```
 - Optional: **USB mouse** plugged into the STB for easier Magisk app navigation on TV.
 
