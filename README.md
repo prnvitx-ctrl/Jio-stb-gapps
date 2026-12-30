@@ -1,12 +1,12 @@
-# Jio STB (JHSD200 / Franklin) — Bootloader Unlock, Magisk Root & Systemless GApps
+# Jio STB (JHSD200 / JHSC200) — Bootloader Unlock, Magisk Root & Systemless GApps
 
-![Device](https://img.shields.io/badge/Device-Jio%20STB%20JHSD200%20%28franklin%29-blue)
+![Device](https://img.shields.io/badge/Device-Jio%20STB%20JHSD200%20%2F%20JHSC200-blue)
 ![SoC](https://img.shields.io/badge/SoC-Amlogic%20S905X2%20%28g12a%29-orange)
 ![Android](https://img.shields.io/badge/Android-11%20%28Jio%20UHDHybridSTB%29-green)
 ![Root](https://img.shields.io/badge/Root-Magisk%20%28Systemless%29-00AF9C)
 [![Releases](https://img.shields.io/badge/Releases-Download%20GApps-brightgreen)](https://github.com/prnvitx-ctrl/Jio-stb-gapps/releases)
 
-A universal, **Fastboot-free & TWRP-free** guide to unlocking the bootloader, installing systemless Magisk root, and adding Android TV 11 GApps on the **Jio UHD Hybrid Set-Top Box (`JHSD200`, codename `franklin`)** over network ADB. Works from an **Android phone (Termux)**, **Linux**, **macOS**, or **Windows (WSL / Git Bash)**.
+A universal, **Fastboot-free & TWRP-free** guide to unlocking the bootloader, installing systemless Magisk root, and adding Android TV 11 GApps on the **Jio UHD Hybrid Set-Top Box (`JHSD200` & `JHSC200`)** over network ADB. Works from an **Android phone (Termux)**, **Linux**, **macOS**, or **Windows (WSL / Git Bash)**.
 
 ---
 
@@ -14,8 +14,8 @@ A universal, **Fastboot-free & TWRP-free** guide to unlocking the bootloader, in
 > **Read Before Proceeding**
 > - **Network ADB Required First:** This guide assumes **Network ADB (`port 5555`) is already enabled** on your Jio STB. If `adb connect` says `Connection refused`, enable network ADB for your firmware first before starting.
 > - **No Fastboot / No TWRP:** Stock Jio firmware restricts standard `fastboot flashing unlock` and recovery flashing. Do **not** run `adb reboot bootloader` or generic `fastboot flash` commands.
-> - **Model & Build Lock:** Verified on `JHSD200` (`franklin`, `amlogic,g12a`, Android 11, `armeabi-v7a`, build `11.3.46`). Do **not** follow this guide or flash these files on `JMSC200A`, `JMSB200A`, `JMSD200A`, or other chipsets.
-> - **Brick Risk & Warranty:** The unlock step patches both redundant copies of the U-Boot `env` partition. Always keep off-device backups. Modifying an ISP-provided STB may void warranty or service terms — proceed at your own risk.
+> - **Model & Chipset Lock:** Supported on **`JHSD200`** (primary tested on `franklin`, `amlogic,g12a`, Android 11, `armeabi-v7a`, build `11.3.46`) and **`JHSC200`** (Android 11, `armeabi-v7a`, `amlogic,g12a`). Do **not** follow this guide or flash these files on `JMSC200A`, `JMSB200A`, `JMSD200A`, or other chipsets.
+> - **Brick Risk & Warranty:** The unlock step patches both redundant copies of the U-Boot `env` partition. Always run `--dry-run` first and keep off-device backups. Modifying an ISP-provided STB may void warranty or service terms — proceed at your own risk.
 
 ---
 
@@ -28,21 +28,21 @@ All pre-tested flashable modules and custom files are hosted in the **[Releases]
 
 ---
 
-## 🖥️ Verified Hardware & Build
+## 🖥️ Supported Hardware & Reference Build
 
 | Specification | Value |
 | :--- | :--- |
-| **Model** | Jio UHD Hybrid STB (`JHSD200`) |
-| **Codename** | `franklin` |
+| **Supported Models** | Jio UHD Hybrid STB (`JHSD200`, `JHSC200`) |
+| **Reference Codename** | `franklin` (`JHSD200`; check Step 1 output on `JHSC200`) |
 | **SoC** | Amlogic S905X2 (`amlogic,g12a`) |
 | **Userspace ABI** | `armeabi-v7a` (32-bit) |
 | **RAM / Storage** | 2 GB DDR4 / 8 GB eMMC (~3.9 GB `/data`) |
-| **Wi-Fi / BT** | Realtek `RTL8822CS` (`024C:C822`) |
-| **Stock Firmware** | Android 11 / Build `11.3.46` (Kernel `4.9.269`) |
+| **Wi-Fi / BT** | Realtek `RTL8822CS` (`024C:C822`) *(on JHSD200)* |
+| **Reference Firmware** | Android 11 / Build `11.3.46` (Kernel `4.9.269`) |
 | **Root Method** | Systemless Magisk (patched `boot` partition) |
 | **Unlock Method** | Direct U-Boot `env` partition patch (`lock=10001000 -> 10100000`) |
 
-### Observed Partition Sizes (`JHSD200`)
+### Reference Partition Sizes (`JHSD200` — toolkit auto-detects layout)
 
 | Partition | Size |
 | :--- | :--- |
@@ -79,7 +79,7 @@ All pre-tested flashable modules and custom files are hosted in the **[Releases]
 
 ## 🛠️ Step 1: Set STB IP, Connect & Verify Hardware
 
-Find your STB's local IP address in **TV Settings → Network** (for example, `192.168.29.105`) and store it in a shell variable so every command below uses it automatically:
+Find your STB's local IP address in **TV Settings → Network** (for example, `192.168.1.100`) and store it in a shell variable so every command below uses it automatically:
 
 ```bash
 export STB_IP="192.168.x.x"   # Replace with your STB's actual IP
@@ -106,8 +106,8 @@ cat /proc/device-tree/compatible 2>/dev/null | tr "\000" "\n"
 ```
 
 **Stop here unless your output matches:**
-- `Model`: `JHSD200`
-- `Device`: `franklin`
+- `Model`: `JHSD200` or `JHSC200`
+- `Android`: `11`
 - `ABI`: `armeabi-v7a`
 - `compatible` includes `amlogic,g12a`
 
@@ -221,9 +221,9 @@ Now that Magisk `su` is active, save a verified copy of all critical partitions 
 
 ```bash
 # On Termux (visible in Phone File Manager -> Download):
-export BAK_DIR="/sdcard/Download/jhsd200_stock_bak"
+export BAK_DIR="/sdcard/Download/jio_stb_stock_bak"
 # On Linux / macOS / WSL, uncomment the line below instead:
-# export BAK_DIR="$HOME/jhsd200_stock_bak"
+# export BAK_DIR="$HOME/jio_stb_stock_bak"
 
 mkdir -p "$BAK_DIR"
 
@@ -247,7 +247,7 @@ echo "---LOCAL_SHA256---" && gzip -dc "$BAK_DIR/super.img.gz" | sha256sum
 echo "---STB_SHA256---" && adb -s "$STB_IP:5555" shell 'su -c "sha256sum /dev/block/by-name/super"'
 ```
 
-Move or upload `$BAK_DIR` to **Google Drive / PC** so your backups stay safe even if your phone is reset. *(Note: `full_backup.sh` from the toolkit can also be run now, though non-blocking warnings like `cannot read main disk size` or `tail_gpt: dd: -512 < 0` are expected on `11.3.46`.)*
+Move or upload `$BAK_DIR` to **Google Drive / PC** so your backups stay safe even if your phone is reset. *(Note: `full_backup.sh` from the toolkit can also be run now, though non-blocking warnings like `cannot read main disk size` or `tail_gpt: dd: -512 < 0` are expected on Android 11 builds.)*
 
 ---
 
@@ -264,7 +264,7 @@ adb -s "$STB_IP:5555" shell pm disable-user --user 0 com.jio.usbupdate
 ```
 
 > [!TIP]
-> Do **not** disable `com.jio.tr069client` on `JHSD200` if your ADB/temp-root recovery flow depends on it.
+> Do **not** disable `com.jio.tr069client` on `JHSD200 / JHSC200` if your ADB/temp-root recovery flow depends on it.
 
 ### 6.2 Download & Install `Gapps-Bundle-Android-11.zip`
 
@@ -345,7 +345,7 @@ python3 -c "import sqlite3; row=sqlite3.connect('gservices.db').execute(\"SELECT
 rm -f ./gservices.db
 ```
 
-3. Register that 19-digit number at: **https://www.google.com/android/uncertified**
+3. Register that 19-digit number at: **https://www.google.com/android/uncertified** (using the **same Gmail account** signed in on your TV Play Store).
 
 #### C. Refresh Play Store Without Wiping GSF
 Wait **15–60 minutes** for Google's servers to sync, then clear **only** Play Store, Play Services, and Download Manager (**do not clear `com.google.android.gsf`**) and reboot:
@@ -360,7 +360,7 @@ adb -s "$STB_IP:5555" reboot
 
 > [!NOTE]
 > - `WRITE_EXTERNAL_STORAGE` is deprecated on Android 11 and may return `Failed transaction (2147483646)` if invoked manually; Play Store does not require it.
-> - **`jio-fixes.zip`** from `JMSB200A` / `JMSK200A` repos is **not verified for `JHSD200` / `11.3.46`** and replaces firmware-specific system files (`PackageInstaller.apk`, `services.jar`). Do not flash it blindly.
+> - **`jio-fixes.zip`** from `JMSB200A` / `JMSK200A` repos is **not verified for `JHSD200 / JHSC200`** and replaces firmware-specific system files (`PackageInstaller.apk`, `services.jar`). Do not flash it blindly.
 
 ---
 
@@ -424,6 +424,4 @@ cd ~/jio-stb-root-tools
 | `error: more than one device/emulator` | Always pass `-s "$STB_IP:5555"` or run `adb disconnect` before connecting. |
 | `curl` returns 404 on GApps download | Open the **[Releases](https://github.com/prnvitx-ctrl/Jio-stb-gapps/releases)** page manually and download the latest `Gapps-Bundle-Android-11.zip` asset. |
 | `mktemp: failed to create directory '/tmp/magisk_work.XXXXXX'` | Run Step 4.1 to set `TMPDIR="$PREFIX/tmp"` and patch `jio_stb_root.sh`. |
-| Unlock aborts with `[x] aborted by user` | Confirmation requires exact uppercase `YES`, not `yes`. |
-| `Not generated yet` when reading GSF ID | Open **Play Store** on the TV, wait 1–2 minutes while connected to the internet, then re-run Step 6.3B. |
-| Play Store still stuck on "Pending" | Follow Step 6.3 in exact order; do **not** clear `com.google.android.gsf` after registering, wait up to 60 minutes,
+| Unlock aborts with `[x] aborted by user` | Confirmation requires exact upp
