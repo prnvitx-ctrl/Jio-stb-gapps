@@ -6,6 +6,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOOLKIT_DIR="$HOME/jio-stb-root-tools"
 TOOLKIT_REPO="https://github.com/Massacre80/jio-stb-root-tools.git"
 GAPPS_URL="https://github.com/prnvitx-ctrl/Jio-stb-gapps/releases/latest/download/Gapps-Bundle-Android-11.zip"
+FORCE_COMPAT=0
 
 if [ -n "${PREFIX:-}" ]; then
   mkdir -p "$PREFIX/tmp"
@@ -22,6 +23,12 @@ calc_sha256() {
   else
     shasum -a 256 | awk '{print $1}'
   fi
+}
+
+hash_gzip_file() {
+  gzip -dc "$1" | calc_sha256
+  hash_status=("${PIPESTATUS[@]}")
+  [ "${hash_status[0]}" -eq 0 ] && [ "${hash_status[1]}" -eq 0 ]
 }
 
 check_deps() {
@@ -46,6 +53,14 @@ connect_stb() {
     return 1
   fi
   echo "[+] Connected to $TARGET"
+  return 0
+}
+
+require_connected() {
+  if [ -z "${TARGET:-}" ] || ! adb devices | awk -v target="$TARGET" '$1 == target && $2 == "device" { found = 1 } END { exit !found }'; then
+    echo "[x] No authorized STB connection. Use Option 9 to connect or change the IP."
+    return 1
+  fi
   return 0
 }
 
@@ -76,6 +91,7 @@ ensure_root_toolkit() {
 }
 
 opt_compat_check() {
+  require_connected || return 1
   echo ""
   echo "=== Hardware Compatibility Check ==="
   MODEL="$(adb_stb shell getprop ro.product.model | tr -d '\r')"
@@ -117,13 +133,37 @@ opt_compat_check() {
      && [ "$HARDWARE" = "amlogic" ] \
      && [ "$DT_OK" -eq 1 ]; then
     echo "[+] PASS: Supported device detected ($MODEL, Android 11, armeabi-v7a, Amlogic)."
+    return 0
   else
     echo "[!] WARNING: Device does NOT match JHSD200/JHSC200 + Android 11 + armeabi-v7a + Amlogic g12a."
     echo "    Do NOT flash files from this repo on unsupported hardware."
+    return 1
   fi
 }
 
+require_compatibility() {
+  if opt_compat_check; then
+    return 0
+  fi
+
+  if [ "$FORCE_COMPAT" -eq 1 ]; then
+    echo "[!] --force specified: continuing despite compatibility mismatch."
+    return 0
+  fi
+
+  read -rp "Override the compatibility warning and continue? [y/N]: " compat_ans
+  if [[ "$compat_ans" =~ ^[Yy]$ ]]; then
+    echo "[!] Compatibility check overridden by user."
+    return 0
+  fi
+  echo "[*] Aborted safely."
+  return 1
+}
+
 opt_unlock_bootloader() {
+  require_connected || return
+  require_compatibility || return
+
   VBOOT="$(adb_stb shell getprop ro.boot.verifiedbootstate | tr -d '\r')"
   if [ "$VBOOT" = "orange" ]; then
     echo "[+] Bootloader is already UNLOCKED (verifiedbootstate=orange)."
@@ -162,6 +202,9 @@ opt_unlock_bootloader() {
 }
 
 opt_install_magisk() {
+  require_connected || return
+  require_compatibility || return
+
   VBOOT="$(adb_stb shell getprop ro.boot.verifiedbootstate | tr -d '\r')"
   if [ "$VBOOT" = "green" ]; then
     echo "[x] Bootloader is STILL LOCKED (verifiedbootstate=green)."
@@ -191,6 +234,7 @@ opt_install_magisk() {
 }
 
 opt_full_backup() {
+  require_connected || return
   check_root || return
   if [ -n "${PREFIX:-}" ] && [ -w "/sdcard/Download" ]; then
     BAK_DIR="/sdcard/Download/jio_stb_stock_bak"
@@ -206,26 +250,54 @@ opt_full_backup() {
   fi
 
   echo "[*] Dumping boot, dtbo, recovery, vbmeta..."
-  adb_stb shell 'su -c "mkdir -p /data/local/tmp/jio_bak && for p in boot dtbo recovery vbmeta logo; do if [ -e /dev/block/by-name/\$p ]; then dd if=/dev/block/by-name/\$p of=/data/local/tmp/jio_bak/\${p}.img bs=1M; fi; done && chmod 644 /data/local/tmp/jio_bak/*"'
-  adb_stb pull /data/local/tmp/jio_bak/. "$BAK_DIR/"
-  adb_stb shell 'su -c "rm -rf /data/local/tmp/jio_bak"'
+  if ! adb_stb shell 'su -c "mkdir -p /data/local/tmp/jio_bak && for p in boot dtbo recovery vbmeta logo; do if [ -e /dev/block/by-name/\$p ]; then dd if=/dev/block/by-name/\$p of=/data/local/tmp/jio_bak/\${p}.img bs=1M || exit 1; fi; done && chmod 644 /data/local/tmp/jio_bak/*"'; then
+    echo "[x] Partition dump failed. Temporary backups remain on the STB at /data/local/tmp/jio_bak."
+    return
+  fi
+  if ! adb_stb pull /data/local/tmp/jio_bak/. "$BAK_DIR/"; then
+    echo "[x] Failed to pull partition backups. Temporary backups remain on the STB at /data/local/tmp/jio_bak."
+    return
+  fi
 
   echo "[*] Streaming compressed super partition (~900 MiB, please wait)..."
   adb_stb exec-out 'su -c "dd if=/dev/block/by-name/super bs=4M 2>/dev/null"' | gzip -1 > "$BAK_DIR/super.img.gz"
+  backup_status=("${PIPESTATUS[@]}")
+  if [ "${backup_status[0]}" -ne 0 ] || [ "${backup_status[1]}" -ne 0 ]; then
+    echo "[x] Super partition dump or compression failed. Temporary backups remain on the STB at /data/local/tmp/jio_bak."
+    rm -f "$BAK_DIR/super.img.gz"
+    return
+  fi
+  if ! gzip -t "$BAK_DIR/super.img.gz"; then
+    echo "[x] Compressed super backup is invalid. Temporary backups remain on the STB at /data/local/tmp/jio_bak."
+    return
+  fi
 
   echo "[*] Verifying SHA-256 checksum..."
-  LOCAL_HASH="$(gzip -dc "$BAK_DIR/super.img.gz" | calc_sha256)"
-  STB_HASH="$(adb_stb shell 'su -c "sha256sum /dev/block/by-name/super"' | awk '{print $1}' | tr -d '\r')"
+  if ! LOCAL_HASH="$(hash_gzip_file "$BAK_DIR/super.img.gz")"; then
+    echo "[x] Could not hash the compressed super backup. Temporary backups remain on the STB at /data/local/tmp/jio_bak."
+    return
+  fi
+  if ! STB_HASH="$(adb_stb shell 'su -c "sha256sum /dev/block/by-name/super"')"; then
+    echo "[x] Could not read the STB super checksum. Temporary backups remain on the STB at /data/local/tmp/jio_bak."
+    return
+  fi
+  STB_HASH="$(printf '%s\n' "$STB_HASH" | awk '{print $1}' | tr -d '\r')"
+  if [ -z "$LOCAL_HASH" ] || [ -z "$STB_HASH" ]; then
+    echo "[x] Could not verify the super backup. Temporary backups remain on the STB at /data/local/tmp/jio_bak."
+    return
+  fi
   echo "Local SHA-256: $LOCAL_HASH"
   echo "STB   SHA-256: $STB_HASH"
   if [ -n "$LOCAL_HASH" ] && [ "$LOCAL_HASH" = "$STB_HASH" ]; then
     echo "[+] Backup verified! Copy $BAK_DIR to Google Drive or a PC."
+    adb_stb shell 'su -c "rm -rf /data/local/tmp/jio_bak"' || echo "[!] Could not remove temporary STB backups at /data/local/tmp/jio_bak."
   else
-    echo "[x] Checksum mismatch! Re-run backup on a stable network."
+    echo "[x] Checksum mismatch! Temporary backups remain on the STB at /data/local/tmp/jio_bak. Re-run backup on a stable network."
   fi
 }
 
 opt_install_gapps() {
+  require_connected || return
   check_root || return
   ZIP_PATH="${TMPDIR:-/tmp}/Gapps-Bundle-Android-11.zip"
 
@@ -235,15 +307,32 @@ opt_install_gapps() {
     return
   fi
 
-  if ! unzip -l "$ZIP_PATH" | grep -q "module.prop"; then
+  if ! unzip -tq "$ZIP_PATH"; then
+    echo "[x] Downloaded file failed ZIP integrity validation. Aborting."
+    return
+  fi
+
+  ZIP_CONTENTS="$(unzip -Z1 "$ZIP_PATH")" || {
+    echo "[x] Could not list downloaded ZIP contents. Aborting."
+    return
+  }
+  if ! printf '%s\n' "$ZIP_CONTENTS" | grep -Fxq "module.prop"; then
     echo "[x] Downloaded file is not a valid Magisk module. Aborting."
     return
   fi
 
   echo "[*] Pushing and installing via Magisk..."
-  adb_stb push "$ZIP_PATH" /sdcard/Gapps-Bundle-Android-11.zip
-  adb_stb shell "su -c 'magisk --install-module /sdcard/Gapps-Bundle-Android-11.zip'"
-  adb_stb shell rm -f /sdcard/Gapps-Bundle-Android-11.zip
+  if ! adb_stb push "$ZIP_PATH" /sdcard/Gapps-Bundle-Android-11.zip; then
+    echo "[x] Failed to push the GApps ZIP. Local file retained at $ZIP_PATH."
+    return
+  fi
+  if ! adb_stb shell "su -c 'magisk --install-module /sdcard/Gapps-Bundle-Android-11.zip'"; then
+    echo "[x] Magisk module installation failed. ZIPs retained for inspection; no reboot was started."
+    return
+  fi
+  if ! adb_stb shell rm -f /sdcard/Gapps-Bundle-Android-11.zip; then
+    echo "[!] Could not remove the installed ZIP from the STB."
+  fi
   rm -f "$ZIP_PATH"
 
   echo "[+] GApps Magisk module installed."
@@ -255,6 +344,7 @@ opt_install_gapps() {
 }
 
 opt_ota_and_fixes() {
+  require_connected || return
   echo "[*] Blocking silent Jio OTA updates (keeping tr069client intact)..."
   adb_stb shell settings put global adb_allowed_connection_time 0
   adb_stb shell settings put global ota_disable_automatic_update 1
@@ -290,10 +380,12 @@ opt_ota_and_fixes() {
 }
 
 opt_get_gsf() {
+  require_connected || return
   python3 "$SCRIPT_DIR/get_gsf_id.py" "$STB_IP"
 }
 
 opt_post_reg_refresh() {
+  require_connected || return
   echo "[*] Refreshing Play Store & Play Services (GSF is NOT touched)..."
   adb_stb shell pm enable --user 0 com.android.providers.downloads || true
   adb_stb shell pm enable --user 0 com.android.vending || true
@@ -306,7 +398,25 @@ opt_post_reg_refresh() {
 
 # --- Main ---
 check_deps
-STB_IP="${1:-}"
+STB_IP=""
+for arg in "$@"; do
+  case "$arg" in
+    --force)
+      FORCE_COMPAT=1
+      ;;
+    -*)
+      echo "[x] Unknown option: $arg"
+      exit 2
+      ;;
+    *)
+      if [ -n "$STB_IP" ]; then
+        echo "[x] Only one STB IP address may be supplied."
+        exit 2
+      fi
+      STB_IP="$arg"
+      ;;
+  esac
+done
 connect_stb || true
 
 while true; do
@@ -321,7 +431,7 @@ while true; do
   echo "  4) Full Stock Partition Backup (+ SHA-256)"
   echo "  5) Download & Flash GApps Magisk Module"
   echo "  6) Block OTA Updates + Play Store Fixes"
-  echo "  7) Extract 19-Digit GSF ID (for Certification)"
+  echo "  7) Extract GSF ID (for Certification)"
   echo "  8) Post-Registration Play Store Refresh (Safe)"
   echo "  9) Change STB IP / Reconnect ADB"
   echo "  0) Exit"
