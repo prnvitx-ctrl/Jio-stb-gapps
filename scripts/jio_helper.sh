@@ -206,7 +206,7 @@ opt_full_backup() {
   fi
 
   echo "[*] Dumping boot, dtbo, recovery, vbmeta..."
-  adb_stb shell 'su -c "mkdir -p /data/local/tmp/jio_bak && for p in boot dtbo recovery vbmeta; do dd if=/dev/block/by-name/$p of=/data/local/tmp/jio_bak/${p}.img bs=1M; done && chmod 644 /data/local/tmp/jio_bak/*"'
+  adb_stb shell 'su -c "mkdir -p /data/local/tmp/jio_bak && for p in boot dtbo recovery vbmeta logo; do if [ -e /dev/block/by-name/\$p ]; then dd if=/dev/block/by-name/\$p of=/data/local/tmp/jio_bak/\${p}.img bs=1M; fi; done && chmod 644 /data/local/tmp/jio_bak/*"'
   adb_stb pull /data/local/tmp/jio_bak/. "$BAK_DIR/"
   adb_stb shell 'su -c "rm -rf /data/local/tmp/jio_bak"'
 
