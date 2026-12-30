@@ -425,3 +425,13 @@ cd ~/jio-stb-root-tools
 | `curl` returns 404 on GApps download | Open the **[Releases](https://github.com/prnvitx-ctrl/Jio-stb-gapps/releases)** page manually and download the latest `Gapps-Bundle-Android-11.zip` asset. |
 | `mktemp: failed to create directory '/tmp/magisk_work.XXXXXX'` | Run Step 4.1 to set `TMPDIR="$PREFIX/tmp"` and patch `jio_stb_root.sh`. |
 | Unlock aborts with `[x] aborted by user` | Confirmation requires exact upp
+
+---
+
+## 🙏 Credits & Disclaimer
+
+- **[Massacre80/jio-stb-root-tools](https://github.com/Massacre80/jio-stb-root-tools)** — `tr069native` temporary root, `env` unlock, and Magisk automation.
+- **[topjohnwu/Magisk](https://github.com/topjohnwu/Magisk)** — Magisk systemless root framework.
+- **OpenJioSTB / Systemless GApps community** — Android TV 11 GApps Magisk module packaging.
+- Maintained for educational and personal-device preservation purposes only. Not affiliated with Reliance Jio.
+- 
