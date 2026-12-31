@@ -506,6 +506,7 @@ If the factory-installed version is outdated:
 | `failed to authenticate` / `unauthorized` | Accept the **Allow USB debugging** popup on the TV screen and run `adb connect "$STB_IP:5555"` again. |
 | `error: more than one device/emulator` | Always pass `-s "$STB_IP:5555"` or run `adb disconnect` before connecting. |
 | `curl` returns 404 on GApps download | Open the **[Releases](https://github.com/prnvitx-ctrl/Jio-stb-gapps/releases)** page manually and download the latest `Gapps-Bundle-Android-11.zip` asset. |
+| Python 3 is not found | Install Python 3 and ensure it is available in Git Bash's `PATH`. |
 | `mktemp: failed to create directory '/tmp/magisk_work.XXXXXX'` | Run Step 4.1 to set `TMPDIR="$PREFIX/tmp"` and patch `jio_stb_root.sh`. |
 | Unlock aborts with `[x] aborted by user` | Confirmation requires exact uppercase `YES`, not `yes`. |
 | `Not generated yet` when reading GSF ID | Open **Play Store** on the TV, wait 1–2 minutes while connected to the internet, then re-run Option 7 / Step 6.3B. |
