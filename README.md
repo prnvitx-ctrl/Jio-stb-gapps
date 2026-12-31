@@ -431,6 +431,75 @@ cd ~/jio-stb-root-tools
 
 ## ❓ Troubleshooting
 
+### MediaShell / Google Cast (Android TV)
+
+Some Jio JHS firmware versions may have MediaShell disabled or may ship with an outdated factory version.
+
+FranklinGApps does not bundle MediaShell. The package may already exist in the device firmware.
+
+**Package name:** `com.google.android.apps.mediashell`
+
+#### 1. Check if MediaShell is installed
+
+```bash
+adb shell pm list packages | grep -i mediashell
+````
+
+Expected output:
+
+```plaintext
+package:com.google.android.apps.mediashell
+```
+
+#### **2. Check if MediaShell is disabled**
+
+```bash
+adb shell pm list packages -d | grep -i mediashell
+```
+
+If the package appears in the output, it is disabled for the current Android user.
+
+#### **3. Enable MediaShell using Magisk**
+
+Make sure Magisk root access is working, then run:
+
+```bash
+adb shell su -c "pm enable --user 0 com.google.android.apps.mediashell"
+```
+
+Expected output:
+
+```plaintext
+Package com.google.android.apps.mediashell new state: enabled
+```
+
+#### **4. Verify MediaShell is enabled**
+
+```bash
+adb shell pm list packages -e | grep -i mediashell
+```
+
+The package should now appear in the enabled package list.
+
+#### **5. Update MediaShell / Google Cast**
+
+If the factory-installed version is outdated:
+
+1. Open Google Play Store on your STB.
+2. Search for **MediaShell** or **Google Cast**.
+3. Depending on the Play Store listing, MediaShell may appear under the name **Cast**.
+4. Open the matching system component listing and install the available update.
+5. Restart the STB if required.
+
+> [!NOTE]
+>
+> - Enabling MediaShell and updating it are separate operations.
+> - Enabling the package does not install a newer version.
+> - The factory APK location and version may differ between firmware revisions.
+> - Package identification and the factory/update installation layout were verified on a Jio B200 V5.
+> - This is a firmware-dependent troubleshooting step, not a mandatory installation step.
+> - These instructions are intended only for supported Jio JHS-series STBs.
+
 | Issue | Cause / Fix |
 | :--- | :--- |
 | `Connection refused` on `adb connect` | Ensure network ADB (`:5555`) is enabled and check whether DHCP assigned a new IP after reboot (`export STB_IP="<NEW_IP>"`). |
