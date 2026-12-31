@@ -45,6 +45,7 @@ connect_stb() {
   if [ -z "${STB_IP:-}" ]; then
     read -rp "Enter Jio STB IP address (e.g. 192.168.29.xxx): " STB_IP
   fi
+  STB_IP="${STB_IP%:5555}"
   TARGET="${STB_IP}:5555"
   echo "[*] Connecting to $TARGET ..."
   adb connect "$TARGET"
@@ -193,7 +194,10 @@ opt_unlock_bootloader() {
   read -rp "Dry-run looked good? Proceed with ACTUAL bootloader unlock now? [y/N]: " ans
   if [[ "$ans" =~ ^[Yy]$ ]]; then
     echo "[*] Step 3/3: Running unlock (type YES in ALL CAPS when prompted)..."
-    (cd "$TOOLKIT_DIR" && ./jio_stb_root.sh --ip "$STB_IP" unlock)
+    if ! (cd "$TOOLKIT_DIR" && ./jio_stb_root.sh --ip "$STB_IP" unlock); then
+      echo "[x] Bootloader unlock failed. The STB was not confirmed unlocked."
+      return
+    fi
     echo ""
     echo "[*] After STB finishes rebooting (1-2 mins), use Option 9 to reconnect if IP changed, then run Option 3."
   else
@@ -223,7 +227,10 @@ opt_install_magisk() {
 
   echo ""
   echo "[*] Patching stock boot with Magisk & flashing (toolkit auto-backs up boot_stock.img)..."
-  (cd "$TOOLKIT_DIR" && ./jio_stb_root.sh --ip "$STB_IP" magisk)
+  if ! (cd "$TOOLKIT_DIR" && ./jio_stb_root.sh --ip "$STB_IP" magisk); then
+    echo "[x] Magisk installation failed. Do not proceed until the error above is resolved."
+    return
+  fi
 
   echo ""
   echo "=== Next Steps After Magisk Reboot ==="
@@ -304,20 +311,24 @@ opt_install_gapps() {
   echo "[*] Downloading latest Gapps-Bundle-Android-11.zip..."
   if ! curl -fL -o "$ZIP_PATH" "$GAPPS_URL"; then
     echo "[x] Download failed. Check internet connection or download manually from Releases."
+    rm -f "$ZIP_PATH"
     return
   fi
 
   if ! unzip -tq "$ZIP_PATH"; then
     echo "[x] Downloaded file failed ZIP integrity validation. Aborting."
+    rm -f "$ZIP_PATH"
     return
   fi
 
   ZIP_CONTENTS="$(unzip -Z1 "$ZIP_PATH")" || {
     echo "[x] Could not list downloaded ZIP contents. Aborting."
+    rm -f "$ZIP_PATH"
     return
   }
   if ! printf '%s\n' "$ZIP_CONTENTS" | grep -Fxq "module.prop"; then
     echo "[x] Downloaded file is not a valid Magisk module. Aborting."
+    rm -f "$ZIP_PATH"
     return
   fi
 

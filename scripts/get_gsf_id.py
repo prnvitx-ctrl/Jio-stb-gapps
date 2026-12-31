@@ -18,7 +18,8 @@ def main():
         print("Usage: python3 scripts/get_gsf_id.py <STB_IP>")
         sys.exit(1)
 
-    target = f"{sys.argv[1]}:5555"
+    target_ip = re.sub(r":5555$", "", sys.argv[1])
+    target = f"{target_ip}:5555"
 
     try:
         run(["adb", "connect", target])
@@ -60,6 +61,7 @@ def main():
             sys.exit(1)
         else:
             print("[!] GSF ID not generated yet. Open Play Store on TV, wait 1-2 minutes, and retry.")
+            sys.exit(1)
 
 
 if __name__ == "__main__":
