@@ -1,12 +1,12 @@
-# Jio STB (JHSD200 / JHSC200) — Bootloader Unlock, Magisk Root & Systemless GApps
+# Jio STB (JHSD200 / JHSC200 / JHSB200) — Bootloader Unlock, Magisk Root & Systemless GApps
 
-![Device](https://img.shields.io/badge/Device-Jio%20STB%20JHSD200%20%2F%20JHSC200-blue)
+![Device](https://img.shields.io/badge/Device-Jio%20STB%20JHSD200%20%2F%20JHSC200%20%2F%20JHSB200-blue)
 ![SoC](https://img.shields.io/badge/SoC-Amlogic%20S905X2%20%28g12a%29-orange)
 ![Android](https://img.shields.io/badge/Android-11%20%28Jio%20UHDHybridSTB%29-green)
 ![Root](https://img.shields.io/badge/Root-Magisk%20%28Systemless%29-00AF9C)
 [![Releases](https://img.shields.io/badge/Releases-Download%20GApps-brightgreen)](https://github.com/prnvitx-ctrl/Jio-stb-gapps/releases)
 
-A universal, **Fastboot-free & TWRP-free** guide to unlocking the bootloader, installing systemless Magisk root, and adding Android TV 11 GApps on the **Jio UHD Hybrid Set-Top Box (`JHSD200` & `JHSC200`)** over network ADB. Works from an **Android phone (Termux)**, **Linux**, **macOS**, or **Windows (WSL / Git Bash)**.
+A universal, **Fastboot-free & TWRP-free** guide to unlocking the bootloader, installing systemless Magisk root, and adding Android TV 11 GApps on the **Jio UHD Hybrid Set-Top Box (`JHSD200`, `JHSC200`, and `JHSB200`)** over network ADB. `JHSD200` (build `11.3.46`) is the primary tested model; `JHSC200` and `JHSB200` are supported on matching Android 11, `armeabi-v7a`, `amlogic,g12a` hardware. Works from an **Android phone (Termux)**, **Linux**, **macOS**, or **Windows (WSL / Git Bash)**.
 
 ---
 ## 📸 Screenshots
@@ -24,7 +24,7 @@ A universal, **Fastboot-free & TWRP-free** guide to unlocking the bootloader, in
 > **Read Before Proceeding**
 > - **Network ADB Required First:** This guide assumes **Network ADB (`port 5555`) is already enabled** on your Jio STB. If `adb connect` says `Connection refused`, enable network ADB for your firmware first before starting.
 > - **No Fastboot / No TWRP:** Stock Jio firmware restricts standard `fastboot flashing unlock` and recovery flashing. Do **not** run `adb reboot bootloader` or generic `fastboot flash` commands.
-> - **Model & Chipset Lock:** Supported on **`JHSD200`** (primary tested on `franklin`, `amlogic,g12a`, Android 11, `armeabi-v7a`, build `11.3.46`) and **`JHSC200`** (Android 11, `armeabi-v7a`, `amlogic,g12a`). Do **not** follow this guide or flash these files on `JMSC200A`, `JMSB200A`, `JMSD200A`, or other chipsets.
+> - **Model & Chipset Lock:** **`JHSD200`** is primary tested on `franklin`, `amlogic,g12a`, Android 11, `armeabi-v7a`, build `11.3.46`; **`JHSC200`** and **`JHSB200`** are supported only on matching Android 11, `armeabi-v7a`, `amlogic,g12a` hardware. Do **not** follow this guide or flash these files on `JMSB200A`, `JMSC200A`, `JMSD200A`, or other chipsets.
 > - **Brick Risk & Warranty:** The unlock step patches both redundant copies of the U-Boot `env` partition. Always run `--dry-run` first and keep off-device backups. Modifying an ISP-provided STB may void warranty or service terms — proceed at your own risk.
 
 ---
@@ -54,8 +54,8 @@ bash scripts/jio_helper.sh
 
 | Specification | Value |
 | :--- | :--- |
-| **Supported Models** | Jio UHD Hybrid STB (`JHSD200`, `JHSC200`) |
-| **Reference Codename** | `franklin` (`JHSD200`; check Step 1 output on `JHSC200`) |
+| **Supported Models** | Jio UHD Hybrid STB (`JHSD200`, `JHSC200`, `JHSB200`) |
+| **Reference Codename** | `franklin` (`JHSD200`; check Step 1 output on `JHSC200` / `JHSB200`) |
 | **SoC** | Amlogic S905X2 (`amlogic,g12a`) |
 | **Userspace ABI** | `armeabi-v7a` (32-bit) |
 | **RAM / Storage** | 2 GB DDR4 / 8 GB eMMC (~3.9 GB `/data`) |
@@ -129,7 +129,7 @@ echo "VBoot:    $(getprop ro.boot.verifiedbootstate)"
 ```
 
 **Stop here unless your output matches:**
-- `Model`: `JHSD200` or `JHSC200`
+- `Model`: `JHSD200`, `JHSC200`, or `JHSB200`
 - `Android`: `11`
 - `ABI`: `armeabi-v7a`
 - `Hardware`: `amlogic`
@@ -288,7 +288,7 @@ adb -s "$STB_IP:5555" shell pm disable-user --user 0 com.jio.usbupdate
 ```
 
 > [!TIP]
-> Do **not** disable `com.jio.tr069client` on `JHSD200 / JHSC200` if your ADB/temp-root recovery flow depends on it.
+> Do **not** disable `com.jio.tr069client` on `JHSD200 / JHSC200 / JHSB200` if your ADB/temp-root recovery flow depends on it.
 
 ### 6.2 Download & Install `Gapps-Bundle-Android-11.zip`
 
@@ -384,7 +384,7 @@ adb -s "$STB_IP:5555" reboot
 
 > [!NOTE]
 > - `WRITE_EXTERNAL_STORAGE` is deprecated on Android 11 and may return `Failed transaction (2147483646)` if invoked manually; Play Store does not require it.
-> - **`jio-fixes.zip`** from `JMSB200A` / `JMSK200A` repos is **not verified for `JHSD200 / JHSC200`** and replaces firmware-specific system files (`PackageInstaller.apk`, `services.jar`). Do not flash it blindly.
+> - **`jio-fixes.zip`** from `JMSB200A` / `JMSK200A` repos is **not verified for `JHSD200 / JHSC200 / JHSB200`** and replaces firmware-specific system files (`PackageInstaller.apk`, `services.jar`). Do not flash it blindly.
 
 ---
 
@@ -453,7 +453,7 @@ FranklinGApps does not bundle MediaShell. The package may already exist in the d
 
 ```bash
 adb shell pm list packages | grep -i mediashell
-````
+```
 
 Expected output:
 

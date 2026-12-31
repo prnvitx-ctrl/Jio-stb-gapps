@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# All-in-One Interactive Helper for Jio STB (JHSD200 / JHSC200) — Android 11 / Amlogic g12a
+# All-in-One Interactive Helper for Jio STB (JHSD200 / JHSC200 / JHSB200) — Android 11 / Amlogic g12a
 # Works on Termux (Android), Linux, macOS, and WSL.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -127,7 +127,7 @@ opt_compat_check() {
     DT_OK=0
   fi
 
-  if { [ "$MODEL" = "JHSD200" ] || [ "$MODEL" = "JHSC200" ]; } \
+  if { [ "$MODEL" = "JHSD200" ] || [ "$MODEL" = "JHSC200" ] || [ "$MODEL" = "JHSB200" ]; } \
      && [ "$ANDROID" = "11" ] \
      && [ "$ABI" = "armeabi-v7a" ] \
      && [ "$HARDWARE" = "amlogic" ] \
@@ -135,7 +135,7 @@ opt_compat_check() {
     echo "[+] PASS: Supported device detected ($MODEL, Android 11, armeabi-v7a, Amlogic)."
     return 0
   else
-    echo "[!] WARNING: Device does NOT match JHSD200/JHSC200 + Android 11 + armeabi-v7a + Amlogic g12a."
+    echo "[!] WARNING: Device does NOT match JHSD200/JHSC200/JHSB200 + Android 11 + armeabi-v7a + Amlogic g12a."
     echo "    Do NOT flash files from this repo on unsupported hardware."
     return 1
   fi
@@ -422,7 +422,7 @@ connect_stb || true
 while true; do
   echo ""
   echo "==================================================="
-  echo "  Jio STB All-in-One Helper (JHSD200/JHSC200)"
+  echo "  Jio STB All-in-One Helper (JHSD200/JHSC200/JHSB200)"
   echo "  Target: $STB_IP"
   echo "==================================================="
   echo "  1) Check Device Compatibility"
