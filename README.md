@@ -9,6 +9,16 @@
 A universal, **Fastboot-free & TWRP-free** guide to unlocking the bootloader, installing systemless Magisk root, and adding Android TV 11 GApps on the **Jio UHD Hybrid Set-Top Box (`JHSD200` & `JHSC200`)** over network ADB. Works from an **Android phone (Termux)**, **Linux**, **macOS**, or **Windows (WSL / Git Bash)**.
 
 ---
+## 📸 Screenshots
+
+| Home Screen (Monet) | Google Play Store |
+| :---: | :---: |
+| <img width="1920" height="1080" alt="TV screenshot 2026-12-29 14 52 27" src="https://github.com/user-attachments/assets/4480870b-9e3c-4691-b483-e5d23d8309b5" /> | <img width="1920" height="1080" alt="TV screenshot 2026-12-29 14 52 45" src="https://github.com/user-attachments/assets/c198da00-3afa-412f-8351-3c80d690e878" /> |
+
+| Google Assistant | Android Settings |
+| :---: | :---: |
+| <img width="1920" height="1080" alt="TV screenshot 2026-12-29 14 53 37" src="https://github.com/user-attachments/assets/18238d91-3984-4290-ac33-4b8103cb1ea8" /> | <img width="1920" height="1080" alt="TV screenshot 2026-12-29 14 56 54" src="https://github.com/user-attachments/assets/5410c039-8e89-4c3d-9179-b52655b18d26" /> |
+
 
 > [!CAUTION]
 > **Read Before Proceeding**
